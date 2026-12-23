@@ -1,0 +1,184 @@
+(()=>{
+  const $=s=>document.querySelector(s),screen=$('canvas'),c=screen.getContext('2d',{alpha:false});
+  const layer=document.createElement('canvas'),studio=makeStudio(THREE,layer);
+  const call=new OfficeCall(),trigger=$('#trigger'),end=$('#end'),pause=$('#pause');
+  const live=location.protocol==='http:'&&location.pathname==='/live';
+  if(live||new URLSearchParams(location.search).get('role')==='owner')call.select('owner');
+  const roles=[...document.querySelectorAll('[data-role]')];
+  const names=['نديم','الضرائب','السفر','الأكاديمية','العمولات','دخل المحتوى','الشراكات','سارة'];
+  const hex=i=>'#'+studio.colors[i].toString(16).padStart(6,'0');
+  const colors=['#ffc677','#6bffed'];
+  const activeRole=()=>call.role==='company'?0:1;
+  const accent=()=>colors[activeRole()];
+  const person=()=>activeRole()?'نديم':'سارة';
+  const step={idle:'incoming',incoming:'connected',listening:'output_audio_buffer.started',thinking:'output_audio_buffer.started',speaking:'input_audio_buffer.speech_started'};
+  let prev='',status='',elapsed=0,sampleUntil=0,liveView,liveTitle='',receiving=false;
+  function controls(){
+    if(live){liveView?.refresh();return}
+    const p=call.phase,a=person(),external=!activeRole();
+    const [label,action,hint]={
+      idle:['ناطرين المكالمة','جرّب الرنّة','اختار مين عم يدقّ. فيك تسكّر بأيّ لحظة.'],
+      incoming:['عم يرنّ التليفون',external?'سارة بتردّ':'نديم بيردّ','المشهد بينطر إشارة الردّ.'],
+      listening:[a+(external?' عم تسمع':' عم يسمع'),external?'سارة بتحكي':'نديم بيحكي',sampleUntil?'أبو شقرا عم يسأل عن مواعيده.':'فينا نضلّ ساكتين قدّ ما بدّنا.'],
+      thinking:[a+(external?' عم تحضّر الجواب':' عم يحضّر الجواب'),a+(external?' بتحكي':' بيحكي'),'المشهد ناطر إشارة الصوت.'],
+      speaking:[a+(external?' عم تحكي':' عم يحكي'),'قاطع '+a,'جرّب تقاطع الجواب بنصّه.'],
+      closing:['خلِصت المكالمة','عم نرجع عالمكتب','بعد شوي فيك تختار دور تاني.']
+    }[p];
+    prev=p;status=label;
+    $('#status').textContent=label;$('#hint').textContent=hint;
+    $('main').style.setProperty('--tone',accent());
+    roles.forEach(b=>{b.disabled=p!=='idle';b.setAttribute('aria-pressed',String(b.dataset.role===call.role))});
+    trigger.textContent=action;trigger.disabled=p==='closing';end.hidden=['idle','closing'].includes(p);pause.hidden=p!=='speaking';
+  }
+  function simulate(event){
+    if(event==='incoming')elapsed=0;
+    if(!call.apply({role:call.role,event,epoch:call.epoch+(event==='incoming'?1:0),seq:event==='incoming'?1:call.seq+1}))return;
+    // In the manual rehearsal the caller asks a short question after pickup or interruption.
+    if(activeRole()&&event==='connected')return simulate('input_audio_buffer.speech_started');
+    sampleUntil=activeRole()&&event==='input_audio_buffer.speech_started'?elapsed+2.35:0;
+    controls();
+  }
+  if(live){
+    document.querySelectorAll('.manual').forEach(el=>el.remove());
+    document.title='أبو شقرا ونديم | الخطّ الخاص';
+    $('#subtitle').textContent='أبو شقرا ونديم عالخطّ الخاص';
+    if(typeof startOfficeLive==='function'){
+      liveView=startOfficeLive(call,(label,title,signal)=>{
+        prev=call.phase;status=label;liveTitle=title;receiving=signal;
+      });
+    }else{
+      status='تعذّر فتح العرض المباشر';
+      $('#status').textContent=status;
+    }
+  }else{
+    document.title='مكتب أبو شقرا | بروفة التليفون';
+    $('#subtitle').textContent='بروفة محليّة، خطّ التليفون مش موصول';
+    document.querySelectorAll('.manual').forEach(el=>el.hidden=false);
+    roles.forEach(b=>b.onclick=()=>{call.select(b.dataset.role);controls()});
+    trigger.onclick=()=>simulate(step[call.phase]);
+    pause.onclick=()=>simulate('output_audio_buffer.stopped');
+    end.onclick=()=>simulate('ended');
+  }
+  const W=1600,H=900;
+  function resize(){
+    const scale=Math.min(1.25,Math.max(.63,screen.clientWidth*devicePixelRatio/W));
+    screen.width=Math.round(W*scale);screen.height=Math.round(H*scale);
+    studio.renderer.setSize(screen.width,screen.height,false);
+    c.setTransform(screen.width/W,0,0,screen.height/H,0,0);
+  }
+  const sky=c.createRadialGradient(800,390,40,800,400,960);
+  sky.addColorStop(0,'#16436b');sky.addColorStop(.55,'#081f3a');sky.addColorStop(1,'#020a17');
+  const lower=c.createLinearGradient(0,700,0,H);
+  lower.addColorStop(0,'#02102100');lower.addColorStop(.56,'#031022e8');lower.addColorStop(1,'#030d1c');
+  function caption(txt,x,y,color,size,align='center',dir='rtl'){
+    c.font='600 '+size+'px "Segoe UI", Tahoma, sans-serif';c.fillStyle=color;
+    c.textAlign=align;c.direction=dir;c.textBaseline='middle';c.fillText(txt,x,y);
+  }
+  function drawSubtitles(row){
+    const color=row.speaker==='أبو شقرا'?'#ffba88':'#6bffed';
+    const raw=row.text.trim().replace(/\s+/gu,' ');
+    if(!raw)return;
+    c.save();
+    c.font='600 40px "Segoe UI", Tahoma, sans-serif';
+    const lines=[];
+    let tail='';
+    for(const word of raw.split(' ').reverse()){
+      const part=word+(tail?' '+tail:'');
+      if(tail&&c.measureText(part).width>1460){
+        lines.unshift(tail);tail=word;
+        if(lines.length===2)break;
+      }else tail=part;
+    }
+    if(lines.length<2)lines.unshift(tail);
+    if(lines.join(' ')!==raw)lines[0]='… '+lines[0];
+    caption(row.speaker,800,lines.length===2?749:785,color,29);
+    c.font='600 40px "Segoe UI", Tahoma, sans-serif';
+    c.fillStyle='#fff';
+    lines.forEach((s,i)=>{c.direction=/^[a-z]/i.test(s)?'ltr':'rtl';c.fillText(s,800,843-48*(lines.length-i-1),1500)});
+    c.restore();
+  }
+  function at(i,x,y,z){
+    const v=studio.at(studio.islands[i],x,y,z).project(studio.camera);
+    return [(v.x+1)*800,(1-v.y)*450];
+  }
+  function badge(i,x,y){
+    const w=i===0?255:196;
+    c.fillStyle='#06162cf7';c.lineWidth=1.5;c.strokeStyle=hex(i);
+    c.beginPath();c.roundRect(x-w/2,y-23,w,46,12);c.fill();c.stroke();
+    caption('0'+i,x-w/2+26,y,hex(i),20);caption(names[i],x+20,y,'#f2fbff',25);
+  }
+  function flight(t){
+    const a=[0,1.15,1.08,27.7,.009*Math.sin(t*.43),.59];
+    const b=activeRole()?[0,2.4,-2.62,6.85,-.073+.055*Math.sin(t*.55),.15]:
+      [11.36,1.074,4.69,3.21,-.415+.097*Math.sin(t*.47),.148];
+    const z=call.zoom,e=z*z*(3-2*z),w=a[3]*Math.pow(b[3]/a[3],e);
+    return a.map((n,i)=>i===3?w:n+(b[i]-n)*(i<3?(a[3]-w)/(a[3]-b[3]):e));
+  }
+  function paint(t,q){
+    const camera=flight(t);
+    studio.draw(t,q,camera,W/H);
+    c.fillStyle=sky;c.fillRect(0,0,W,H);
+    for(let i=0;i<220;i++){
+      c.fillStyle='rgba(120,214,254,'+(.22+.12*Math.sin(i+t))+')';c.fillRect((i*137.1)%W,((i*i+1)*33.51)%H,2,2);
+    }
+    if(call.zoom<.2){
+      c.save();c.globalAlpha=1-call.zoom*5;
+      const [x,y]=at(0,0,0,.7);
+      for(let i=1;i<=7;i++){
+        const [u,v]=at(i,0,.37,-.7);
+        c.strokeStyle=hex(i);c.lineWidth=2;c.shadowBlur=12;c.shadowColor=hex(i);
+        c.beginPath();c.moveTo(x,y);c.quadraticCurveTo((x+u)/2,y-6,u,v);c.stroke();
+      }
+      c.restore();
+    }
+    const offset=studio.composite(c,t,q);
+    if(call.zoom<.15){
+      c.save();c.globalAlpha=1-call.zoom/.15;
+      for(let i=0;i<8;i++){
+        const [x,y]=at(i,0,-.32,i?1.35:1.54);badge(i,x,y+(i?38:26));
+      }
+      caption('أبو شقرا',238,444,'#93d5fd',25);
+      caption(activeRole()?'خطّ المكتب الخاص':'مكالمات الشركات',1360,444,accent(),25);
+      c.restore();
+    }
+    if(q.ring){
+      const [phoneX,y]=at(q.focus,-.54,.94,.52),x=phoneX+offset;
+      for(let i=0;i<3;i++){
+        const a=(t*1.25+i/3)%1;
+        c.globalAlpha=.88*(1-a);c.strokeStyle=accent();c.lineWidth=3;
+        c.beginPath();c.ellipse(x,y,50+135*a,25+78*a,0,0,Math.PI*2);c.stroke();
+      }
+      c.globalAlpha=1;
+    }
+    c.fillStyle=lower;c.fillRect(0,700,1600,200);
+    c.save();c.shadowBlur=8;c.shadowColor='#030c19';
+    studio.paintBrand(c);
+    caption(live?liveTitle:'بروفة محليّة',800,48,accent(),30);
+    c.restore();
+    const row=live&&receiving&&liveView?.caption();
+    if(row)drawSubtitles(row);
+    else{
+      caption(activeRole()?'أبو شقرا  /  نديم':'سارة  /  الاستقبال',800,792,accent(),29);
+      caption(status,800,841,'#eefaff',43);
+    }
+    if(!live&&!['idle','closing'].includes(call.phase)){
+      const tm=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
+      caption(tm,56,831,accent(),30,'left','ltr');
+    }
+  }
+  let last=0;
+  function loop(ms){
+    requestAnimationFrame(loop);
+    if(ms-last<(call.phase==='idle'?62:24))return;
+    const dt=last?(ms-last)/1000:0;last=ms;
+    if(!live){
+      if(call.phase!=='idle')elapsed+=dt;
+      if(sampleUntil&&elapsed>=sampleUntil)simulate('input_audio_buffer.speech_stopped');
+    }
+    const q=call.tick(dt,live);
+    if(live&&!receiving){q.ring=false;q.abu=0;q.nadim=0}
+    if(prev!==call.phase)controls();
+    paint(ms/1000,q);
+  }
+  resize();controls();new ResizeObserver(resize).observe(screen);requestAnimationFrame(loop);
+})();

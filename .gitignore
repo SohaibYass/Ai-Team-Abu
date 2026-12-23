@@ -1,0 +1,10 @@
+node_modules/
+.runtime/
+.private/
+.env
+.env.*
+!.env.example
+*.dpapi
+*.sqlite*
+*.log
+__pycache__/

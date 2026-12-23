@@ -1,0 +1,21 @@
+{
+  "name": "@aiknowmads/nadim-phone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "powershell.exe -NoProfile -File ../Nadim.ps1"
+  },
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "express": "5.3.0",
+    "express-rate-limit": "8.7.5",
+    "express-session": "1.19.0",
+    "openai": "7.69.0",
+    "proper-lockfile": "4.1.2",
+    "ws": "8.23.1"
+  },
+  "engines": {
+    "node": ">=24.15.0 <25"
+  }
+}

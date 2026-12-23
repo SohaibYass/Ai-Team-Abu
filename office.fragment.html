@@ -1,0 +1,36 @@
+<div dir="rtl" lang="ar-LB" id="akm-office-film">
+  <style>
+    #akm-office-film{display:grid;gap:12px;max-width:100%;container-type:inline-size}
+    #akm-office-film canvas {display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}
+    #akm-office-film .akm-controls,#akm-office-film .akm-decide{display:flex;flex-flow:row wrap;gap:8px;align-items:center;justify-content:center}
+    #akm-office-film .akm-decide[hidden]{display:none}
+    #akm-office-film .akm-seek {display:grid;grid-template-columns:1fr max-content;gap:10px;align-items:center;direction:ltr}
+    #akm-office-film .akm-status{font-size:.94em;text-align:center;line-height:1.55}
+    @container (min-width:660px){#akm-office-film .akm-status{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}}
+  </style>
+  <canvas width="1600" height="900" aria-label="مكتب أبو شقرا، سارة بتردّ عالشركة ونديم بيردّ عالخطّ الخاص"></canvas>
+  <div class="akm-status" aria-live="polite"></div>
+  <div class="akm-seek">
+    <input type="range" min="0" max="32" value="0" step="0.05" aria-label="وقت المشهد" class="form-range">
+    <output class="tabular-nums text-small">0:00 / 0:32</output>
+  </div>
+  <div class="akm-decide" hidden>
+    <strong>شو بتختار؟</strong>
+    <button class="btn btn-primary" type="button" data-choice="early">الخميس عالتلاتة</button>
+    <button class="btn btn-primary" type="button" data-choice="friday">الجمعة عالعشرة</button>
+  </div>
+  <div class="akm-controls">
+    <button type="button" class="btn" data-mode="tour">العرض الكامل</button>
+    <button type="button" class="btn" data-mode="company">مكالمة شركة</button>
+    <button type="button" class="btn" data-mode="ask">أبو شقرا بيدقّ لنديم</button>
+    <button type="button" class="btn" data-action="play">وقّف شوي</button>
+  </div>
+</div>
+<!-- office-bundle -->
+<script>
+(() => {
+  const root=document.getElementById('akm-office-film')
+  if(location.hash==='#export')root.dataset.film='true'
+  animateOffice(root)
+})()
+</script>

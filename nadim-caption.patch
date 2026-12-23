@@ -1,0 +1,24 @@
+--- a/backend/src/services/phoneControl.js
++++ b/backend/src/services/phoneControl.js
+@@ -150,9 +150,19 @@
+       try {
+         const event = JSON.parse(data.toString());
+-        if (display && event.type === 'error' && event.error?.event_id?.startsWith('caption_')) {
++        if (!officeOpening && display && event.type === 'error' && event.error?.event_id?.startsWith('caption_')) {
+           display.share(false);
+           return;
+         }
+-        display?.event(officeOpening ? { type: event.type } : event);
++        if (officeOpening) {
++          // Keep raw audio, session data and provider errors out of the local display.
++          const type = event.type;
++          const item_id = event.item_id ?? event.item?.id;
++          if (type?.startsWith('conversation.item.input_audio_transcription.') ||
++              type?.startsWith('response.output_audio_transcript.')) {
++            display?.event({ type, item_id, delta: event.delta, transcript: event.transcript });
++          } else if (type !== 'response.output_item.added' || event.item?.role === 'assistant') {
++            display?.event({ type, item_id });
++          }
++        } else display?.event(event);
+         if (traceSaraTurns && saraTurnEvents < 128 && SARA_TURN_EVENTS.has(event.type)) {
+           saraTurnEvents++;

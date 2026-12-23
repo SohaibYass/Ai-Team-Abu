@@ -1,0 +1,86 @@
+<!doctype html>
+<html dir="rtl" lang="ar-LB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مكتب أبو شقرا</title>
+<script src="live-scene.js"></script>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#030c19;color:#edf7ff;font:16px/1.5 "Segoe UI",Tahoma,sans-serif;min-height:100vh;display:grid;place-items:center}
+main{width:min(1360px,96vw,max(700px,calc((100vh - 185px)*1.7778)));display:grid;gap:12px;padding:12px 0}
+header,footer,.group{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header a{font-size:.92em;color:#90dce8;text-underline-offset:4px}
+h1,p{margin:0}h1{font-size:1.28rem}p,small{font-size:.92em;color:#a6c1de}
+button{font:600 .98em "Segoe UI",Tahoma,sans-serif;background:#0b1c31;border:1px solid #2c4b6c;border-radius:10px;padding:.56em 1.15em;color:#ebf7ff;cursor:pointer;min-height:43px}
+button:enabled:hover{border-color:#a1effd}button:disabled{opacity:.52;cursor:default}
+button[aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:#10273d;opacity:1}
+#trigger{background:var(--tone);color:#061529;border-color:transparent}
+#end{color:#ffb6ba;background:#331523;border-color:#703e50}
+#connection{color:var(--tone);font-size:.98em}
+main[data-connection] #hint{max-width:62ch}
+#transcript{background:#07162a;border:1px solid #264561;border-radius:14px;padding:14px 18px;min-width:0}
+#transcript h2{margin:0;font-size:1.04rem}
+#transcriptTools{gap:7px}
+#download{color:#8bf6e8;border-color:#33756d}
+#turns{max-height:min(37vh,390px);overflow-y:auto;overscroll-behavior:contain;padding:0 6px;margin:12px 0;list-style:none}
+#turns li{border-right:3px solid var(--speaker);padding:3px 12px;margin:12px 0}
+#turns strong{color:var(--speaker);font-size:.92em}
+#turns p{color:#eaf4ff;font-size:1.07rem;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#turns small{margin-inline-start:.6em}
+main[data-connection]{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1050px){main[data-connection] footer{justify-content:center;text-align:center}#transcriptTools{justify-content:center}}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px}
+.monitor{display:flex;align-items:center;gap:9px}.monitor:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--tone);box-shadow:0 0 12px var(--tone)}
+@media(max-width:800px){main{width:96vw}header,footer{justify-content:center;text-align:center}.group{justify-content:center}body{font-size:15px}button{padding:.44em .73em}}
+</style>
+</head>
+<body>
+<main style="--tone:#ffc677">
+  <header>
+    <div><h1>مكتب أبو شقرا</h1><p id="subtitle"></p></div>
+    <p id="connection" hidden></p>
+    <nav class="group manual" aria-label="المشاهد" hidden>
+      <a href="Abu-Shakra.html">أبو شقرا بالـ3D</a>
+      <a href="AiKnowmads-Office.html">العرض الكامل</a>
+    </nav>
+    <div class="group manual" role="group" aria-label="اختار مين عم يدقّ قبل الرنّة" hidden>
+      <button data-role="company" aria-pressed="true">شركة بتدقّ لسارة</button>
+      <button data-role="owner" aria-pressed="false">أبو شقرا بيدقّ لنديم</button>
+    </div>
+  </header>
+  <canvas width="1600" height="900" aria-label="مكتب نديم بالنصّ وسبعة مكاتب قدّامه، وأبو شقرا عاليسار"></canvas>
+  <footer>
+    <div><strong class="monitor" role="status" id="status"></strong><p id="hint"></p></div>
+    <div class="group" id="transcriptTools" hidden>
+      <button id="toggleTranscript" aria-controls="transcript" aria-expanded="false">شوف كلّ الحكي</button>
+      <button id="download" disabled>نزّل النصّ</button>
+    </div>
+    <div class="group manual" hidden>
+      <button id="trigger">جرّب الرنّة</button>
+      <button id="pause" hidden>وقّف الحكي</button>
+      <button id="end" hidden>سكّر الخطّ</button>
+    </div>
+  </footer>
+  <section id="transcript" hidden aria-labelledby="transcriptHeading">
+    <div class="group">
+      <h2 id="transcriptHeading">حكي أبو شقرا ونديم</h2>
+      <button id="clearText" disabled>امسح النصّ</button>
+    </div>
+    <ol id="turns" aria-label="الحكي حسب الترتيب"></ol>
+    <p id="transcriptNote" role="status"></p>
+  </section>
+</main>
+<script src="three-0.160.0.min.js"></script>
+<script src="cast.js"></script>
+<script src="departments.js"></script>
+<script src="abu-body.js"></script>
+<script src="abu-head.js"></script>
+<script src="abu.js"></script>
+<script src="stage.js"></script>
+<script src="office-call.js"></script>
+<script src="rehearsal.js"></script>
+</body>
+</html>

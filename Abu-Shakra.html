@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ar-LB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أبو شقرا | AiKnowmads</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font:16px/1.5 "Segoe UI",Tahoma,Arial,sans-serif;background:#06151e;color:#edfaff}
+body{margin:0}
+main{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto minmax(295px,1fr) auto}
+header,footer,.row,button{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:12px;padding:15px clamp(14px,4vw,70px)}
+header{border-bottom:1px solid #16323e}
+h1{font-size:clamp(20px,2.1vw,28px);font-weight:650;margin:0}
+header a{color:#86ece1;font-size:15px;text-underline-offset:4px}
+@media(max-width:500px){header a{font-size:13px}header{flex-wrap:wrap;gap:6px}}
+.brand{display:block;width:clamp(108px,36vw,232px);height:auto}
+.adventure{display:block;width:clamp(104px,30vw,185px);height:auto;filter:contrast(150%);mix-blend-mode:screen;margin:-6% -16% -8% 0}
+@media(max-width:410px){header a{order:3;flex:0 0 100%;text-align:center}}
+svg{display:block;flex:none}
+.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse 52% 82% at 50% 40%,#23515e 0%,#133743 43%,#0a222e 78%,#081d28 100%)}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:2px solid #60d9d3;outline-offset:-3px}
+footer{flex-wrap:wrap;border-top:1px solid #20404b;padding-block:17px}
+.row{gap:8px;justify-content:center}
+.tip{font-size:14px;color:#a6c5cc}
+.shots{display:flex;align-items:center;background:#0b232e;border-radius:13px;border:1px solid #20414e;padding:3px}
+button{justify-content:center;gap:9px;min-height:44px;background:transparent;color:#bfd6dc;font-family:inherit;font-weight:600;font-size:15px;line-height:1.4;padding:9px 16px;border:1px solid transparent;border-radius:10px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+button:hover{background:#183946;color:#f6fcff}
+button:focus-visible{outline:2px solid #97ffef;outline-offset:3px}
+.shots button[aria-pressed=true]{background:#205361;color:#e0fffc}
+#reset{padding:10px;border-color:#264654;border-radius:13px;min-height:50px}
+#call{min-width:152px;min-height:50px;border-radius:13px;color:#042528;background:#72e8d7}
+#call:hover{background:#a2f6e8}
+#call[aria-pressed=true]{background:#562731;color:#ffdfda;border-color:#a44852}
+#call[aria-pressed=true] svg{transform:rotate(135deg)}
+@media(max-width:850px){
+  footer{display:grid;grid-template-columns:1fr auto;justify-items:center;padding:12px 10px;gap:9px}
+  .tip{grid-row:1;grid-column:1/-1;font-size:13px}
+  .row:first-child{justify-self:start}
+  .stage{background:radial-gradient(ellipse 90% 78% at 50% 36%,#214d5c,#10303e 65%,#081d28)}
+  header{padding-block:11px}
+}
+@media(max-width:580px){
+  footer{grid-template-columns:1fr;gap:8px}
+  .row:first-child{justify-self:center}
+  button{font-size:14px;padding:9px clamp(6px,2vw,12px)}
+  #call{min-height:44px;width:min(330px,94%)}
+}
+@media(max-height:520px) and (min-width:581px){
+  header,footer{padding-block:6px}
+  .tip{display:none}
+  main{grid-template-rows:auto minmax(192px,1fr) auto}
+  .row:first-child{grid-row:1}
+  button{padding-inline:10px;font-size:14px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><img class="adventure" src="AbuShakra-Adventure.png" alt="أبو شقرا | AbuShakra Adventure"></h1>
+    <a href="Office-Rehearsal.html?role=owner">بروفة مع نديم</a>
+    <img class="brand" src="AKM_3_cream.png" alt="AKM AiKnowmads">
+  </header>
+  <div class="stage">
+    <canvas tabindex="0" aria-label="أبو شقرا بالتلات أبعاد. اسحب أو استعمل السهمين لتدوّر الشخصيّة."></canvas>
+  </div>
+  <footer>
+    <div class="row">
+      <div class="shots" role="group" aria-label="اللقطة">
+        <button data-shot="near" aria-pressed="false">عن قرب</button>
+        <button data-shot="portrait" aria-pressed="true">نصّ الجسم</button>
+        <button data-shot="full" aria-pressed="false">كامل الجسم</button>
+      </div>
+      <button id="reset" title="رجّع اللقطة الأولى" aria-label="رجّع اللقطة الأولى">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v6h6M3.3 10a9 9 0 1 1 2.2 8.4"/></svg>
+      </button>
+    </div>
+    <div class="row tip">
+      <svg width="23" height="20" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11 3 8l4-3M19 11l4-3-4-3M4 8h18M5 14c1 6 15 6 16 0"/></svg>
+      اسحب لتدوّر الشخصيّة
+    </div>
+    <button id="call" aria-pressed="false">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="m3 4 5-1 2.4 5-2.2 2.4a15 15 0 0 0 5.7 5.6l2.2-2.1 5 2.5L20 21C12 22 2 12 3 4Z"/></svg>
+      <span>ارفع الموبايل</span>
+    </button>
+  </footer>
+</main>
+<script src="three-0.160.0.min.js"></script>
+<script src="abu-body.js"></script>
+<script src="abu-head.js"></script>
+<script src="abu.js"></script>
+<script>
+(()=>{
+  const T=THREE, canvas=document.querySelector('canvas'),stage=canvas.parentElement;
+  const gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+  gl.setClearColor(0,0);
+  gl.outputColorSpace=T.SRGBColorSpace;
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(24,1,.05,30);
+  const abu=makeAbu(T),pivot=new T.Group();
+  pivot.add(abu.root);scene.add(pivot);
+  scene.add(new T.HemisphereLight(0xfffaf3,0x8296ae,1.42));
+  for(const [color,x,y,z,power] of [[0xffecd4,-3,4,5,2.18],[0xc4e4ff,4,2,3,.78],[0x82e9fc,2,3,-4,2.8],[0xffecdf,-3,1,-2,.96]]){
+    const light=new T.DirectionalLight(color,power);
+    light.position.set(x,y,z);scene.add(light);
+  }
+  const shade=document.createElement('canvas');shade.width=shade.height=256;
+  const ctx=shade.getContext('2d'),g=ctx.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(0,0,0,.98)');g.addColorStop(.4,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,256,256);
+  const map=new T.CanvasTexture(shade);
+  for(const [x,w,d,a] of [[0,1.52,1.1,.55],[-.16,.5,.65,.82],[.16,.5,.65,.82]]){
+    const m=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map,transparent:true,opacity:a,depthWrite:false}));
+    m.rotation.x=-Math.PI*.5;m.position.set(x,.002,.04);pivot.add(m);
+  }
+  const shots={portrait:[1.29,1.55,1.32],near:[1.592,.95,.89],full:[1.015,2.23,1.29]};
+  let shot='portrait',lift=0,calling=false,theta=-.31,angle=theta,drag=null,autoTurn=true;
+  let ratio=1,y=shots.portrait[0],height=shots.portrait[1],last=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function resize(){
+    const w=stage.clientWidth,h=stage.clientHeight;
+    if(!w||!h)return;
+    ratio=w/h;camera.aspect=ratio;camera.updateProjectionMatrix();
+    gl.setPixelRatio(Math.min(2,window.devicePixelRatio||1));gl.setSize(w,h,false);
+    if(!last)height=Math.max(shots[shot][1],shots[shot][2]/ratio);
+  }
+  new ResizeObserver(resize).observe(stage);resize();
+  const buttons=[...document.querySelectorAll('[data-shot]')],call=document.getElementById('call');
+  function choose(key){
+    shot=key;
+    for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.shot===shot));
+  }
+  buttons.forEach(b=>b.onclick=()=>choose(b.dataset.shot));
+  document.getElementById('reset').onclick=()=>{
+    autoTurn=true;theta=-.31+2*Math.PI*Math.round((angle+.31)/(2*Math.PI));choose('portrait');
+  };
+  call.onclick=()=>{
+    calling=!calling;call.setAttribute('aria-pressed',String(calling));
+    call.querySelector('span').textContent=calling?'سكّر الخطّ':'ارفع الموبايل';
+  };
+  canvas.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    autoTurn=false;theta=angle;
+    canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,from:theta};
+  };
+  canvas.onpointermove=e=>{
+    if(drag&&drag.id===e.pointerId)theta=drag.from+(e.clientX-drag.x)*Math.PI*2/Math.min(canvas.clientWidth,850);
+  };
+  canvas.onlostpointercapture=()=>drag=null;
+  canvas.onkeydown=e=>{
+    if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+      if(autoTurn)theta=angle;
+      autoTurn=false;e.preventDefault();theta+=e.key==='ArrowRight'?.2:-.2;
+    }
+  };
+  function draw(ms){
+    requestAnimationFrame(draw);
+    const dt=last?Math.min(.08,(ms-last)/1000):0;
+    if(last&&dt<1/65)return;
+    last=ms;
+    const k=reduced?1:1-Math.exp(-dt*9);
+    const [targetY,targetHeight,minWidth]=shots[shot];
+    y+=(targetY-y)*k;height+=(Math.max(targetHeight,minWidth/ratio)-height)*k;
+    lift=Math.max(0,Math.min(1,lift+(calling?1:-1)*dt*1.12));
+    const targetAngle=theta+(autoTurn&&!reduced ? .68*lift*lift*(3-2*lift) : 0);
+    angle+=(targetAngle-angle)*(drag||reduced?1:1-Math.exp(-dt*13));pivot.rotation.y=angle;
+    const talk=calling?Math.min(1,Math.max(0,(lift-.9)*10))*(.65+.35*Math.sin(ms*.0042)):0;
+    abu.update(ms/1000,lift,talk);
+    const distance=height/(2*Math.tan(camera.fov*Math.PI/360));
+    camera.position.set(0,y+.035+(1.6-y)*.68,distance);camera.lookAt(0,y,0);
+    gl.render(scene,camera);
+  }
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
