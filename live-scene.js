@@ -16,7 +16,7 @@ const startOfficeLive=(()=>{
     const transcript=$('#transcript'),turns=$('#turns'),download=$('#download');
     const toggle=$('#toggleTranscript'),clear=$('#clearText'),note=$('#transcriptNote');
     const speakers={abu:'أبو شقرا',nadim:'نديم',leen:'لين، ردّ داخلي من الأكاديميّة'};
-    let rows=[],revision=-1,report=null,speaker=null;
+    let rows=[],revision=-1,report=null,speaker=null,review=null;
     function annotation(row){
       if(row.interrupted)return 'انقطع الجواب';
       if(row.failed)return 'تعذّر تفريغ الصوت';
@@ -28,6 +28,7 @@ const startOfficeLive=(()=>{
       revision=snapshot.seq;
       report=snapshot.briefing||null;
       speaker=snapshot.speaker;
+      review=snapshot.review;
       if(report?.duet)speakers.leen='لين، الأكاديميّة';
       rows=(snapshot.lines||[]).filter(r=>r&&Object.hasOwn(speakers,r.speaker)&&typeof r.text==='string');
       download.disabled=!rows.some(r=>r.text);
@@ -99,6 +100,15 @@ const startOfficeLive=(()=>{
       }else if(rows.length&&link==='ready'){
         detail='نزّل النصّ قبل المكالمة الجايي أو خلال عشر دقايق من السكّرة.';
       }
+      if(receiving&&active&&review&&!call.callerSpeaking){
+        if(review==='checking')text='نديم عم يراجع جدول المواعيد';
+        if(review==='decision')text='نديم عم يقترح الاتصال بلين';
+        if(review==='calling')text=speaker==='leen'?'لين عم تجاوب نديم':speaker==='nadim'?'نديم عم يسأل لين':'ناطرين ردّ لين';
+        if(review==='recall'){
+          text='نديم عم يرجع لحكيكن';
+          detail='من نفس المكالمة، من دون اتّصال جديد بلين.';
+        }else detail='مكتب 03، جدول الأكاديميّة العام بتوقيت بيروت';
+      }
       print(status,text);
       print(connection,tag);
       print(hint,detail);
@@ -106,7 +116,7 @@ const startOfficeLive=(()=>{
       main.dataset.callerSpeaking=String(receiving&&call.callerSpeaking);
       main.dataset.connection=link;
       main.style.setProperty('--tone',link==='ready'?'#6bffed':'#ffc677');
-      show(text,tag,receiving);
+      show(text,receiving&&review?text:tag,receiving);
     }
 
     function post(path,headers){
@@ -179,7 +189,7 @@ const startOfficeLive=(()=>{
     connect();
     return {refresh,report:()=>report,speaker:()=>speaker,caption(){
       const latest=rows.at(-1);
-      if(!latest?.text||call.phase==='idle'||call.phase==='incoming')return;
+      if(!latest?.text||call.phase==='idle'||call.phase==='incoming'||(review&&!speaker))return;
       if((call.callerSpeaking&&latest.speaker!=='abu')||(call.phase==='speaking'&&latest.speaker!==(speaker||'nadim')))return;
       return {speaker:speakers[latest.speaker],text:latest.text};
     }};

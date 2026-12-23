@@ -6,6 +6,12 @@ const verified=[
 ];
 const date=new Intl.DateTimeFormat('ar-LB-u-nu-latn',{timeZone:'Asia/Beirut',weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const time=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Beirut',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const localDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Beirut',year:'numeric',month:'2-digit',day:'2-digit'});
+function monday(timestamp){
+  const parts=Object.fromEntries(localDate.formatToParts(timestamp).map(({type,value})=>[type,Number(value)]));
+  const day=Date.UTC(parts.year,parts.month-1,parts.day)/86400000;
+  return day-(day+3)%7;
+}
 
 function listings(html){
   const json=html.match(/<script\b[^>]*\bid=["']wix-warmup-data["'][^>]*>([\s\S]*?)<\/script>/i)?.[1];
@@ -58,9 +64,11 @@ export function createAcademy(){
       entries=data;checked=new Date().toISOString();fresh=true;
     }).catch(()=>{fresh=false}).finally(()=>{pending=null});
   }
-  function consult(){
+  function consult(period='upcoming'){
     const now=Date.now();
-    const courses=entries.filter(e=>Date.parse(e.end)>now)
+    const week=monday(now);
+    const courses=entries.filter(e=>Date.parse(e.end)>now&&
+      (period!=='week'||monday(Date.parse(e.start))===week))
       .sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)).slice(0,2)
       .map(e=>{
         const start=Date.parse(e.start),end=Date.parse(e.end);

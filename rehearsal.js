@@ -99,7 +99,7 @@
   }
   const W=1600,H=900;
   function demoBrief(){
-    return {at:Date.now()+2350,demo:true,message:'الجمعة تصوير للمبتدئين، من الساعة ستّة للساعة تسعة ونصّ المسا. والسبت للمتقدّمين، من ستّة لتسعة بتوقيت بيروت. الدورتين مباشرة على زوم.',courses:[
+    return {at:Date.now()+8100,demo:true,message:'الجمعة تصوير للمبتدئين، من الساعة ستّة للساعة تسعة ونصّ المسا. والسبت للمتقدّمين، من ستّة لتسعة بتوقيت بيروت. الدورتين مباشرة على زوم.',courses:[
       {day:'الجمعة 25 كانون الأول 2026',title:'أسس التصوير الفوتوغرافي للمبتدئين',from:'18:00',to:'21:30'},
       {day:'السبت 26 كانون الأول 2026',title:'أسس التصوير الفوتوغرافي للمتقدّمين',from:'18:00',to:'21:00'}
     ]};
@@ -167,7 +167,9 @@
     const talking=brief.duet?liveView.speaker()==='leen':age>1.2&&age<9.5;
     studio.drawAcademy(c,t,age,talking);
     c.fillStyle='#06172ce8';c.fillRect(0,215,480,55);
-    caption(age<1.15?'عم يرنّ بمكتب الأكاديميّة':'لين  /  مسؤولة الدورات',453,242,'#ffffff',26,'right');
+    const desk=talking?'لين عم تجاوب نديم':brief.duet&&liveView.speaker()==='nadim'?'نديم عم يسأل لين':
+      age<1.15?'عم يرنّ بمكتب الأكاديميّة':'لين  /  مسؤولة الدورات';
+    caption(desk,453,242,'#ffffff',26,'right');
     caption('03',33,242,blue,24);
     c.fillStyle=blue;
     for(let i=0;i<6;i++){
@@ -200,6 +202,7 @@
     const brief=reading?.report||report;
     const age=reading?Math.min(9,1.3+(Date.now()-reading.at)/1000):brief?Math.min(brief.duet?9:Infinity,(Date.now()-brief.at)/1000):0;
     if(brief?.duet&&liveView.speaker()==='leen')q.nadim=0;
+    if(brief?.demo&&age<9.5)q.nadim=(age>=-5.75&&age<-3.95)||(age>=-3.1&&age<1.6)?1:0;
     q.consult=brief&&!call.callerSpeaking&&call.phase!=='closing'&&call.phase!=='idle'
       ?Math.max(0,Math.min(1,age*2.7,(12-age)*2.7)):0;
     const camera=flight(t);
@@ -245,8 +248,10 @@
     c.restore();
     let row=live&&receiving&&liveView?.caption();
     if(!live&&preview){
-      if(age<0)row={speaker:'أبو شقرا',text:'نديم، شو عنا عالروزنامة وشو الأهمّ؟'};
-      else if(age<1.3)row={speaker:'نديم',text:'خلّيني إسأل لين بالأكاديميّة.'};
+      if(age<-5.75)row={speaker:'أبو شقرا',text:'نديم، شو عنا هالأسبوع؟'};
+      else if(age<-3.1)row={speaker:'نديم',text:'خلّيني راجعلك جدول المواعيد.'};
+      else if(age<0)row={speaker:'نديم',text:'في عنا مواعيد بالأكاديميّة. خلّينا ندقّ للين نتأكّد من التفاصيل.'};
+      else if(age<1.6)row={speaker:'نديم',text:'أهلين لين، شو عنّا دورات؟'};
       else if(age<9.5)row={speaker:'لين، مكتب الأكاديميّة',text:age<5.4?'الجمعة تصوير للمبتدئين، من الستّة للتسعة ونصّ المسا.':'والسبت للمتقدّمين، من الستّة للتسعة بتوقيت بيروت.'};
       else if(age<15)row={speaker:'نديم',text:'الأولويّة للجمعة. بقترح نفحص زوم عالخمسة ونصّ. بدّك حضّر مسوّدة تذكير؟'};
     }
