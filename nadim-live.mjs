@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createOffice} from './nadim-office.mjs';
+import {createAcademy} from './academy.mjs';
 import {createDisplay} from './nadim-display.mjs';
 
 const dir=join(process.env.LOCALAPPDATA,'AiKnowmads','Nadim');
@@ -30,12 +31,13 @@ function listen(server,port){
     server.listen(port,'127.0.0.1',()=>{server.removeListener('error',fail);ok()});
   });
 }
-let office,display,app,gateway,phone,ingress,poll,stopping=false,step='starting';
+let office,display,app,gateway,phone,ingress,poll,officeStream,stopping=false,step='starting';
 async function stop(){
   if(stopping)return;
   stopping=true;
   clearInterval(poll);
   office?.online(false);
+  officeStream?.close();
   display?.closeStreams();
   if(ingress && ingress.exitCode===null)ingress.kill();
   for(const s of [display?.server,gateway,phone]){
@@ -55,6 +57,8 @@ try{
   ]);
   const config=loadBackendConfig(process.env.NADIM_PHONE_SETTINGS);
   delete process.env.NADIM_PHONE_SETTINGS;
+  const twilio=process.env.NADIM_TWILIO?JSON.parse(process.env.NADIM_TWILIO):null;
+  delete process.env.NADIM_TWILIO;
   const [pilot]=config.phoneAllowedCallers;
   if(!config.phoneEnabled||config.phoneOpenToAll||config.phoneAllowedCallers.length!==1||
     config.phoneGatewayPort!==3002||config.port!==3001||config.saraReminderVoice)throw Error();
@@ -62,7 +66,7 @@ try{
   const current=await serve();
   if([current,...Object.values(current.Foreground||{})].some(uses443))throw Error();
   const target='http://127.0.0.1:'+config.phoneGatewayPort;
-  office=createOffice({caller:pilot,model:config.realtimeModel});
+  office=createOffice({caller:pilot,model:config.realtimeModel,academy:createAcademy()});
   display=createDisplay({office,key,onStop:stop});
   step='opening-screen';
   await listen(display.server,4178);
@@ -77,7 +81,11 @@ try{
     app(req,res);
   });
   await listen(phone,config.port);
-  gateway=createPhoneGateway({backendOrigin:'http://127.0.0.1:'+config.port});
+  if(twilio){
+    const {createOfficeStream}=await moduleAt('services/officeStream.js');
+    officeStream=createOfficeStream({profile:twilio,config,office,log});
+  }
+  gateway=createPhoneGateway({backendOrigin:'http://127.0.0.1:'+config.port,officeStream});
   await listen(gateway,config.phoneGatewayPort);
   step='starting-funnel';
   ingress=spawn(ts,['funnel','--https=443',target],{windowsHide:true,stdio:['ignore','ignore','ignore']});
@@ -89,6 +97,11 @@ try{
     if(hasRoute(await serve(),target)){up=true;break}
   }
   if(!up || stopping)throw Error();
+  if(twilio){
+    const route=Object.values((await serve()).Foreground||{}).find(uses443);
+    if(!route?.Web?.[new URL(twilio.origin).hostname+':443'])throw Error();
+    log('office-bridge-listening');
+  }
   office.online(true);
   log('ready');
   let checking=false,last=true;

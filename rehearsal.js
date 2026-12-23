@@ -5,6 +5,32 @@
   const live=location.protocol==='http:'&&location.pathname==='/live';
   if(live||new URLSearchParams(location.search).get('role')==='owner')call.select('owner');
   const roles=[...document.querySelectorAll('[data-role]')];
+  const demo=$('#academyDemo');
+  const audio=$('#leenAudio'),synth=window.speechSynthesis;
+  let voice,reading;
+  function chooseVoice(){
+    const arabic=synth?.getVoices().filter(v=>v.localService&&/^ar\b/i.test(v.lang))||[];
+    voice=arabic.find(v=>/Hoda/i.test(v.name))||arabic[0];
+  }
+  chooseVoice();
+  synth?.addEventListener('voiceschanged',chooseVoice);
+  function silence(){
+    if(!reading)return;
+    reading=null;synth.cancel();
+  }
+  function currentReport(){return live?(receiving&&liveView?.report()):preview}
+  audio.onclick=()=>{
+    if(reading)return silence();
+    const report=currentReport();
+    if(!voice||!report)return;
+    const phrase=new SpeechSynthesisUtterance(report.message);
+    phrase.lang=voice.lang;phrase.voice=voice;
+    reading={report,at:Date.now()};
+    phrase.onend=phrase.onerror=()=>{if(reading?.report===report)reading=null};
+    synth.speak(phrase);
+  };
+  window.addEventListener('pagehide',silence);
+  let preview=null,dialAt=0;
   const names=['نديم','الضرائب','السفر','الأكاديمية','العمولات','دخل المحتوى','الشراكات','سارة'];
   const hex=i=>'#'+studio.colors[i].toString(16).padStart(6,'0');
   const colors=['#ffc677','#6bffed'];
@@ -25,12 +51,17 @@
       closing:['خلِصت المكالمة','عم نرجع عالمكتب','بعد شوي فيك تختار دور تاني.']
     }[p];
     prev=p;status=label;
-    $('#status').textContent=label;$('#hint').textContent=hint;
+    demo.hidden=external||!['idle','listening','thinking'].includes(p);
+    if(preview&&p==='thinking'){
+      status='نديم عم يراجع لين بمكتب الأكاديميّة';
+    }
+    $('#status').textContent=status;$('#hint').textContent=hint;
     $('main').style.setProperty('--tone',accent());
     roles.forEach(b=>{b.disabled=p!=='idle';b.setAttribute('aria-pressed',String(b.dataset.role===call.role))});
     trigger.textContent=action;trigger.disabled=p==='closing';end.hidden=['idle','closing'].includes(p);pause.hidden=p!=='speaking';
   }
   function simulate(event){
+    if(event==='ended'||event==='input_audio_buffer.speech_started'){preview=null;dialAt=0}
     if(event==='incoming')elapsed=0;
     if(!call.apply({role:call.role,event,epoch:call.epoch+(event==='incoming'?1:0),seq:event==='incoming'?1:call.seq+1}))return;
     // In the manual rehearsal the caller asks a short question after pickup or interruption.
@@ -56,10 +87,23 @@
     document.querySelectorAll('.manual').forEach(el=>el.hidden=false);
     roles.forEach(b=>b.onclick=()=>{call.select(b.dataset.role);controls()});
     trigger.onclick=()=>simulate(step[call.phase]);
+    demo.onclick=()=>{
+      if(call.phase==='idle'){
+        simulate('incoming');dialAt=elapsed+1.25;
+      }else if(!call.callerSpeaking)simulate('input_audio_buffer.speech_started');
+      else sampleUntil=elapsed+2.35;
+      if(!dialAt)preview=demoBrief();
+    };
     pause.onclick=()=>simulate('output_audio_buffer.stopped');
     end.onclick=()=>simulate('ended');
   }
   const W=1600,H=900;
+  function demoBrief(){
+    return {at:Date.now()+2350,demo:true,message:'الجمعة تصوير للمبتدئين، من الساعة ستّة للساعة تسعة ونصّ المسا. والسبت للمتقدّمين، من ستّة لتسعة بتوقيت بيروت. الدورتين مباشرة على زوم.',courses:[
+      {day:'الجمعة 25 كانون الأول 2026',title:'أسس التصوير الفوتوغرافي للمبتدئين',from:'18:00',to:'21:30'},
+      {day:'السبت 26 كانون الأول 2026',title:'أسس التصوير الفوتوغرافي للمتقدّمين',from:'18:00',to:'21:00'}
+    ]};
+  }
   function resize(){
     const scale=Math.min(1.25,Math.max(.63,screen.clientWidth*devicePixelRatio/W));
     screen.width=Math.round(W*scale);screen.height=Math.round(H*scale);
@@ -114,7 +158,50 @@
     const z=call.zoom,e=z*z*(3-2*z),w=a[3]*Math.pow(b[3]/a[3],e);
     return a.map((n,i)=>i===3?w:n+(b[i]-n)*(i<3?(a[3]-w)/(a[3]-b[3]):e));
   }
+  function academyPanel(t,brief,age,amount){
+    c.save();
+    c.translate(1088+(1-amount)*540,109);c.globalAlpha=amount;
+    const blue='#81dcff';
+    c.fillStyle='#06162bf9';c.strokeStyle='#4bc6fd';c.lineWidth=2;
+    c.beginPath();c.roundRect(0,0,480,582,24);c.fill();c.stroke();c.clip();
+    const talking=brief.duet?liveView.speaker()==='leen':age>1.2&&age<9.5;
+    studio.drawAcademy(c,t,age,talking);
+    c.fillStyle='#06172ce8';c.fillRect(0,215,480,55);
+    caption(age<1.15?'عم يرنّ بمكتب الأكاديميّة':'لين  /  مسؤولة الدورات',453,242,'#ffffff',26,'right');
+    caption('03',33,242,blue,24);
+    c.fillStyle=blue;
+    for(let i=0;i<6;i++){
+      const h=talking?6+22*Math.abs(Math.sin(t*7+i*.62)):5;
+      c.fillRect(68+8*i,242-h/2,4,h);
+    }
+    caption(brief.demo?'بروفة محفوظة':brief.current?'جدول الأكاديميّة':'نسخة محفوظة',456,299,brief.current?blue:'#ffcc8f',23,'right');
+    caption('زوم بتوقيت بيروت',22,299,'#c6def2',21,'left');
+    if(!brief.courses.length)caption('ما في مواعيد فينا نأكّدها هلّق',240,425,'#fff',26);
+    brief.courses.slice(0,2).forEach((course,i)=>{
+      const y=326+i*122;
+      c.fillStyle='#102b48';c.beginPath();c.roundRect(16,y,448,111,12);c.fill();
+      c.fillStyle=blue;c.fillRect(451,y+14,3,83);
+      c.textBaseline='middle';c.textAlign='right';c.direction='rtl';
+      c.font='600 25px "Segoe UI",Tahoma,sans-serif';c.fillStyle='#fff';
+      c.fillText(course.title,435,y+32,398);
+      c.font='600 20px "Segoe UI",Tahoma,sans-serif';c.fillStyle='#bdd5eb';
+      c.fillText(course.day,435,y+76,229);
+      caption(course.from+' إلى '+course.to,113,y+76,blue,21,'center','rtl');
+    });
+    c.restore();
+  }
   function paint(t,q){
+    const report=currentReport();
+    const canPlay=voice&&report&&!report.duet&&!call.callerSpeaking&&(!live||call.phase==='listening')&&Date.now()>report.at+1150;
+    if(reading&&(!canPlay||reading.report.at!==report.at))silence();
+    audio.hidden=!canPlay;
+    const buttonText=reading?'وقّف صوت لين':'سمّعني ردّ لين عالكمبيوتر';
+    if(audio.textContent!==buttonText)audio.textContent=buttonText;
+    const brief=reading?.report||report;
+    const age=reading?Math.min(9,1.3+(Date.now()-reading.at)/1000):brief?Math.min(brief.duet?9:Infinity,(Date.now()-brief.at)/1000):0;
+    if(brief?.duet&&liveView.speaker()==='leen')q.nadim=0;
+    q.consult=brief&&!call.callerSpeaking&&call.phase!=='closing'&&call.phase!=='idle'
+      ?Math.max(0,Math.min(1,age*2.7,(12-age)*2.7)):0;
     const camera=flight(t);
     studio.draw(t,q,camera,W/H);
     c.fillStyle=sky;c.fillRect(0,0,W,H);
@@ -151,11 +238,18 @@
       c.globalAlpha=1;
     }
     c.fillStyle=lower;c.fillRect(0,700,1600,200);
+    if(q.consult>0)academyPanel(t,brief,age,q.consult);
     c.save();c.shadowBlur=8;c.shadowColor='#030c19';
     studio.paintBrand(c);
     caption(live?liveTitle:'بروفة محليّة',800,48,accent(),30);
     c.restore();
-    const row=live&&receiving&&liveView?.caption();
+    let row=live&&receiving&&liveView?.caption();
+    if(!live&&preview){
+      if(age<0)row={speaker:'أبو شقرا',text:'نديم، شو عنا عالروزنامة وشو الأهمّ؟'};
+      else if(age<1.3)row={speaker:'نديم',text:'خلّيني إسأل لين بالأكاديميّة.'};
+      else if(age<9.5)row={speaker:'لين، مكتب الأكاديميّة',text:age<5.4?'الجمعة تصوير للمبتدئين، من الستّة للتسعة ونصّ المسا.':'والسبت للمتقدّمين، من الستّة للتسعة بتوقيت بيروت.'};
+      else if(age<15)row={speaker:'نديم',text:'الأولويّة للجمعة. بقترح نفحص زوم عالخمسة ونصّ. بدّك حضّر مسوّدة تذكير؟'};
+    }
     if(row)drawSubtitles(row);
     else{
       caption(activeRole()?'أبو شقرا  /  نديم':'سارة  /  الاستقبال',800,792,accent(),29);
@@ -173,7 +267,10 @@
     const dt=last?(ms-last)/1000:0;last=ms;
     if(!live){
       if(call.phase!=='idle')elapsed+=dt;
+      if(dialAt&&elapsed>=dialAt){dialAt=0;simulate('connected');preview=demoBrief()}
       if(sampleUntil&&elapsed>=sampleUntil)simulate('input_audio_buffer.speech_stopped');
+      if(!reading&&preview&&Date.now()-preview.at>9500&&call.phase==='thinking')simulate('output_audio_buffer.started');
+      if(!reading&&preview&&Date.now()-preview.at>15000){preview=null;if(call.phase==='speaking')simulate('output_audio_buffer.stopped')}
     }
     const q=call.tick(dt,live);
     if(live&&!receiving){q.ring=false;q.abu=0;q.nadim=0}

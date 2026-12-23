@@ -209,6 +209,30 @@ function makeStudio(T, canvas) {
     }
   }
   const owner=makeOwnerView(T,renderer,mini[0].parent);
+  // A second camera frames the virtual course coordinator during the internal call.
+  let academyDesk;
+  function drawAcademy(c,t,age,talking){
+    if(!academyDesk){
+      const room=new T.Scene(),lens=new T.OrthographicCamera(-1.18,1.18,.664,-.664,.1,15);
+      const leen=makeActor(true,colors[3],true);
+      lens.position.set(-.65,1.65,5);lens.lookAt(0,1.135,.19);
+      room.add(leen.root,new T.HemisphereLight(0xfffaff,0x899fc8,1.9));
+      const key=new T.DirectionalLight(0xfff1de,2.2);key.position.set(3,5,4);room.add(key);
+      const edge=new T.DirectionalLight(0x71dfff,2.7);edge.position.set(-3,2,-3);room.add(edge);
+      box(room,0x112645,0,1,-1.2,4,3,.1);
+      for(let j=0;j<6;j++)box(room,0x23456c,-1.2+j*.12,1,-1.1,.048,2,.07);
+      shelves(room,.97,-.72,.92,colors[3]);leafPot(room,-.97,-.45,1.28);
+      slab(room,0xdbe4f3,0,.717,.65,2.65,.085,.74,.075);
+      slab(room,mat(colors[3],true),0,.668,.65,2.6,.02,.72,.05);
+      display(room,.83,1.05,.77,-.32,colors[3],.65,.39);
+      academyDesk={room,lens,leen};
+    }
+    const {room,lens,leen}=academyDesk;
+    const lift=T.MathUtils.smoothstep(age,.3,1.2)*(1-T.MathUtils.smoothstep(age,10.4,11.5));
+    leen.update(t,lift,talking?1:0,age<.55);
+    renderer.render(room,lens);
+    c.drawImage(renderer.domElement,0,0,480,270);
+  }
   function view(x,y,z,span,yaw,pitch,aspect) {
     const b=span/2;
     camera.left=-b;camera.right=b;camera.top=b/aspect;camera.bottom=-b/aspect;
@@ -234,10 +258,10 @@ function makeStudio(T, canvas) {
   }
   const at=(p,x,y,z)=>new V(x,y,z).applyMatrix4(p.matrixWorld);
   function composite(c,t,state){
-    const shift=255*(state.split||0);
+    const shift=(255-202*(state.consult||0))*(state.split||0);
     c.drawImage(renderer.domElement,shift,0,1600,900);
     if(state.split>0)owner.paint(c,t,state.split,state.abu>.1);
     return shift;
   }
-  return {renderer,draw,camera,islands,colors,at,composite,paintBrand};
+  return {renderer,draw,camera,islands,colors,at,composite,paintBrand,drawAcademy};
 }

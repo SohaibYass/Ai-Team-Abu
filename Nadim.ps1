@@ -40,10 +40,24 @@ if(-not $found) {
   $env:NADIM_STAGE_KEY=$key
   $env:LOCALAPPDATA=[Environment]::GetFolderPath('LocalApplicationData')
   try {
+    $env:NADIM_TWILIO=$null
+    $routeFile=Join-Path $PSScriptRoot 'backend\.private\voice-route.dpapi'
+    if(Test-Path -LiteralPath $routeFile){
+      $r=ConvertTo-SecureString (Get-Content -LiteralPath $routeFile -Raw)
+      $route=([System.Net.NetworkCredential]::new('', $r)).Password | ConvertFrom-Json
+      $r.Dispose()
+      if($route.enabled){
+        $p=ConvertTo-SecureString (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'backend\.private\twilio.dpapi') -Raw)
+        $profile=([System.Net.NetworkCredential]::new('', $p)).Password | ConvertFrom-Json
+        $p.Dispose()
+        if($route.account -ne $profile.account -or $route.number -ne $profile.number){throw 'Twilio profile mismatch.'}
+        $env:NADIM_TWILIO=@{account=$profile.account;token=$profile.token;number=$profile.number;origin=$route.origin} | ConvertTo-Json -Compress
+      }
+    }
     $env:NADIM_PHONE_SETTINGS=([System.Net.NetworkCredential]::new('', $protected)).Password
     $proc=Start-Process -FilePath $node -WorkingDirectory $PSScriptRoot -ArgumentList @('--no-warnings','nadim-live.mjs') -WindowStyle Hidden -PassThru
   } finally {
-    Remove-Item -LiteralPath Env:NADIM_STAGE_KEY,Env:NADIM_PHONE_SETTINGS -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath Env:NADIM_STAGE_KEY,Env:NADIM_PHONE_SETTINGS,Env:NADIM_TWILIO -ErrorAction SilentlyContinue
     $protected.Dispose()
   }
   @{pid=$proc.Id;started=$proc.StartTime.ToUniversalTime().Ticks.ToString();secret=$secret} | ConvertTo-Json | Set-Content -LiteralPath $info -Encoding ascii

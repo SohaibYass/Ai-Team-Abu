@@ -67,8 +67,8 @@ async function incoming(number,id){
 function expectNadim(){
   assert.equal(clinical,false);
   assert.equal(session.audio.output.voice,'cedar');
-  assert.deepEqual(session.tools,[]);
-  assert.equal(session.tool_choice,'none');
+  assert.deepEqual(session.tools.map(tool=>tool.name),['consult_academy']);
+  assert.equal(session.tool_choice,'auto');
   assert.equal(session.audio.input.transcription.model,'gpt-4o-mini-transcribe');
   assert(opening.includes('نديم'));
   assert(!opening.includes('سارة من عيادة'));

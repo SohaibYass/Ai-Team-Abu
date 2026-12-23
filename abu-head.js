@@ -3,7 +3,7 @@ function makeAbuHead(T) {
   const root=new T.Group(),pi=Math.PI,turn=pi*2,V=T.Vector3;
   root.name='Abu / head';
   const hair=0x171719,shadow=0x121215,skin=0xd19868,cheek=0xc68a5f,ear=0x9b563c;
-  const brown=0x4a2d21,lip=0xbb6950,materialCache=new Map();
+  const brown=0x4a2d21,materialCache=new Map();
   const sphere=new T.SphereGeometry(1,28,18);
   let seed=87342;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -111,12 +111,34 @@ function makeAbuHead(T) {
     return [x,y,z,.0025+random()*.002,.007+random()*.009,.003,
       -.39*Math.sin(a)+random()*.24,.09,.75+random()*1.23];
   },chin);
-  const lips=new T.Group();lips.position.set(0,-.123,.187);root.add(lips);
-  const speech=oval(lips,0x2d0e17,0,0,.001,.051,.003,.011);
-  const upper=oval(lips,0x91442f,0,.003,.008,.046,.005,.008);
-  const teeth=oval(lips,0xffeed9,0,-.005,.011,.038,.006,.003);
-  const tongue=oval(lips,0xb3464b,0,-.024,.01,.028,.007,.004);
-  const lower=oval(lips,lip,0,-.006,.009,.043,.007,.009);
+  // The two lips and the opening share corners. Only the centre parts when speaking.
+  const lips=new T.Group();lips.position.set(0,-.123,.188);root.add(lips);
+  function lipStrip(color,band){
+    const weights=[];
+    const strip=surface(color,40,6,(u,v)=>{
+      const x=2*u-1, arch=1-x*x;
+      const line=-.0015*arch+.0006*Math.cos(2*Math.PI*x)*arch;
+      const z=-.012*x*x+.003*arch;
+      const width=band===1?.0055+.002*Math.sin(Math.PI*x)**2:.008;
+      // Positive winding faces the camera. The lower lip follows the jaw.
+      const y=band===1?width*v:band===-1?-.002-width*(1-v):-.002*(1-v);
+      weights.push(arch*(band===1?-.08:band===-1?1:1-1.08*v));
+      const depth=band===0?-.002:.0035;
+      return [.046*x,line+y*arch,z+depth*Math.sin(pi*v)*arch];
+    },lips);
+    const pos=strip.geometry.attributes.position;
+    const rest=pos.array.slice();
+    return opening=>{
+      for(let i=0;i<pos.count;i++){
+        pos.setY(i,rest[3*i+1]-.014*weights[i]*opening);
+        pos.setZ(i,rest[3*i+2]-.002*weights[i]*opening);
+      }
+      pos.needsUpdate=true;
+      strip.geometry.computeVertexNormals();
+    };
+  }
+  const mouth=[lipStrip(0x371b1a,0),lipStrip(0x884530,1),lipStrip(0xa96148,-1)];
+  let lastOpening=-1;
   for(const s of [-1,1]){
     const side=oval(root,hair,s*.032,-.103,.176,.039,.015,.013);
     side.rotation.z=-s*.29;side.rotation.y=.23*s;
@@ -193,28 +215,16 @@ function makeAbuHead(T) {
   function update(t,talk,phone){
     const blink=1-.97*Math.pow(Math.max(0,Math.cos(1.79*t+.94)),245);
     for(const eye of eyes)eye.scale.y=blink*(.8+.028*Math.sin(t*1.6)+.06*talk);
-    // Voice activity drives the envelope. Within a turn, vary the rhythm,
-    // alternate open and rounded vowels, and leave brief closures.
-    const syllable=.5+.5*Math.sin(22*t+1.25*Math.sin(5.2*t)+.34*Math.sin(10.3*t));
-    const part=talk*S(.02,.94,syllable)*(.82+.18*Math.sin(t*8.6));
-    const round=part*(.5+.5*Math.sin(11.5*t));
-    jaw.rotation.x=.175*part;
-    lips.scale.x=1+.13*part-.36*round;
-    lips.position.z=.187+.008*round;
-    const gap=.004+.045*part;
-    upper.position.y=.003+.004*part;
-    lower.position.y=-gap-.002;
-    lower.scale.y=.007+.002*part;
-    speech.position.y=-gap*.46;
-    speech.scale.y=gap*.56;
-    teeth.position.y=.001-Math.min(.006,gap*.3);
-    teeth.scale.y=.006*S(.05,.4,part);
-    teeth.visible=part>.08;
-    tongue.position.y=-gap*.71;
-    tongue.visible=part>.43;
+    const syllable=.5+.5*Math.sin(16*t+.72*Math.sin(4.1*t));
+    const part=clamp(talk)*syllable*(.74+.18*Math.cos(6.6*t)+.08*Math.sin(9*t));
+    jaw.rotation.x=.043*part;
+    if(part!==lastOpening){
+      for(const move of mouth)move(part);
+      lastOpening=part;
+    }
     root.rotation.y=(1-phone)*(-.09+.055*Math.sin(t*1.25))+.019*Math.sin(t*1.6);
     root.rotation.z=.016*Math.sin(t*1.26)+phone*.042;
-    root.rotation.x=.006+.022*Math.sin(t*2.36)+talk*.046*Math.sin(t*4.82)-.021*part;
+    root.rotation.x=.006+.022*Math.sin(t*2.36)+talk*.012*Math.sin(t*4.82)-.004*part;
   }
   return {root,update};
 }

@@ -64,13 +64,14 @@ export function createPhoneService(config, { api, registry, ledger, connectContr
         // Route only new, admitted, allowlisted calls to the office. Never route reminders.
         const office = !reminder && config.phoneAllowedCallers.includes(callerNumber)
           ? selectOfficeCall?.(callerNumber, event.created_at) : undefined;
+        if (selectOfficeCall && !office) throw unavailable();
         if (!reminder) display = office ? office.display : liveCalls?.incoming();
         const autoCaptions = Boolean(!office && display && callerNumber && callerNumber === config.captionDemoCaller);
         await api.acceptIncoming(callId, reminder, autoCaptions, office?.session);
         await registry.finishConnect(record, { callId });
         if (stopping || !registry.isActive(record)) throw unavailable();
         display?.connected(autoCaptions);
-        const control = connectControl(callId, { callerNumber, reminder, display, autoCaptions, officeOpening: office?.opening, onFailure: async () => {
+        const control = connectControl(callId, { callerNumber, reminder, display, autoCaptions, officeOpening: office?.opening, officeTool: office?.officeTool, onFailure: async () => {
           display?.end();
           try { await registry.closeIncoming(record); }
           catch { console.error('Telephone call cleanup failed; new sessions remain blocked.'); }

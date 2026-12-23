@@ -1,7 +1,7 @@
-function makeActor(female, accent) {
+function makeActor(female, accent, academy=false) {
   const T=THREE, F=female, root=new T.Group(), V=(...p)=>new T.Vector3(...p);
-  const skin=F?0xf3b591:0xd89a73, hair=F?0x352030:0x262537, sheen=F?0x553040:0x39394c;
-  const coat=F?0x17475a:0x142946, lap=F?0x236078:0x224064, ivory=0xffecd4;
+  const skin=academy?0xd89a73:F?0xf3b591:0xd89a73, hair=academy?0x171628:F?0x352030:0x262537, sheen=academy?0x333353:F?0x553040:0x39394c;
+  const coat=academy?0x3945a0:F?0x17475a:0x142946, lap=academy?0x7388e4:F?0x236078:0x224064, ivory=0xffecd4;
   const gold=0xf5b64c, black=0x101b2c, white=0xfff9f1, chair=0x1e2b42;
   const sphere=new T.SphereGeometry(1,20,14), cube=new T.BoxGeometry(1,1,1), mats=new Map();
   function add(p,o,x=0,y=0,z=0){p.add(o);o.position.set(x,y,z);return o}

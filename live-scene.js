@@ -15,8 +15,8 @@ const startOfficeLive=(()=>{
     connection.hidden=false;
     const transcript=$('#transcript'),turns=$('#turns'),download=$('#download');
     const toggle=$('#toggleTranscript'),clear=$('#clearText'),note=$('#transcriptNote');
-    const speakers={abu:'أبو شقرا',nadim:'نديم'};
-    let rows=[],revision=-1;
+    const speakers={abu:'أبو شقرا',nadim:'نديم',leen:'لين، ردّ داخلي من الأكاديميّة'};
+    let rows=[],revision=-1,report=null,speaker=null;
     function annotation(row){
       if(row.interrupted)return 'انقطع الجواب';
       if(row.failed)return 'تعذّر تفريغ الصوت';
@@ -26,6 +26,9 @@ const startOfficeLive=(()=>{
       $('#transcriptTools').hidden=false;
       if(revision===snapshot.seq)return;
       revision=snapshot.seq;
+      report=snapshot.briefing||null;
+      speaker=snapshot.speaker;
+      if(report?.duet)speakers.leen='لين، الأكاديميّة';
       rows=(snapshot.lines||[]).filter(r=>r&&Object.hasOwn(speakers,r.speaker)&&typeof r.text==='string');
       download.disabled=!rows.some(r=>r.text);
       clear.disabled=!rows.length||snapshot.phase!=='idle';
@@ -38,7 +41,7 @@ const startOfficeLive=(()=>{
           li.append(document.createElement('strong'),document.createElement('small'),document.createElement('p'));
           li.lastElementChild.dir='auto';turns.append(li);
         }
-        li.style.setProperty('--speaker',row.speaker==='abu'?'#ffba88':'#6bffed');
+        li.style.setProperty('--speaker',row.speaker==='abu'?'#ffba88':row.speaker==='leen'?'#82d9ff':'#6bffed');
         print(li.children[0],speakers[row.speaker]);
         print(li.children[1],annotation(row));
         print(li.children[2],row.text);
@@ -89,7 +92,7 @@ const startOfficeLive=(()=>{
           incoming:'عم يرنّ تليفون نديم',
           listening:call.callerSpeaking?'أبو شقرا عم يحكي، نديم عم يسمع':'نديم عم يسمع',
           thinking:'نديم عم يحضّر الجواب',
-          speaking:'نديم عم يحكي',
+          speaking:speaker==='leen'?'لين عم تحكي، نديم عم يسمع':'نديم عم يحكي',
           closing:'خلِصت المكالمة'
         }[call.phase];
         detail=call.phase==='closing'?'عم نرجع عالمكتب.':'الحكي عم ينكتب تلقائيّاً. ممكن النصّ يتأخّر شوي عن الصوت.';
@@ -174,10 +177,10 @@ const startOfficeLive=(()=>{
     });
     refresh();
     connect();
-    return {refresh,caption(){
+    return {refresh,report:()=>report,speaker:()=>speaker,caption(){
       const latest=rows.at(-1);
       if(!latest?.text||call.phase==='idle'||call.phase==='incoming')return;
-      if((call.callerSpeaking&&latest.speaker!=='abu')||(call.phase==='speaking'&&latest.speaker!=='nadim'))return;
+      if((call.callerSpeaking&&latest.speaker!=='abu')||(call.phase==='speaking'&&latest.speaker!==(speaker||'nadim')))return;
       return {speaker:speakers[latest.speaker],text:latest.text};
     }};
   };

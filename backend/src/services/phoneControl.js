@@ -13,7 +13,7 @@ const SARA_TURN_EVENTS = new Set([
 ]);
 const RESPONSE_STATUSES = new Set(['completed', 'cancelled', 'failed', 'incomplete']);
 
-export function connectPhoneControl(config, callId, { onFailure, callerNumber, browser = false, saraTools, reminder, display, officeOpening, autoCaptions = false, WebSocketImpl = WebSocket, connectTimeoutMs = 10000 } = {}) {
+export function connectPhoneControl(config, callId, { onFailure, callerNumber, browser = false, saraTools, reminder, display, officeOpening, officeTool, autoCaptions = false, WebSocketImpl = WebSocket, connectTimeoutMs = 10000 } = {}) {
   if (typeof callId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(callId)) throw new AppError(400, 'INVALID_CALL_ID', 'Invalid incoming call identifier.');
   let socket;
   let timer;
@@ -82,8 +82,9 @@ export function connectPhoneControl(config, callId, { onFailure, callerNumber, b
       });
     } catch { fail(); }
   }
-  function respondToSaraTools(event) {
-    if (!saraTools) return;
+  function respondToTools(event) {
+    const tools = officeOpening ? officeTool : saraTools;
+    if (!tools) return;
     if (event.type === 'input_audio_buffer.speech_started') callerSpeaking = true;
     if (event.type === 'input_audio_buffer.speech_stopped') callerSpeaking = false;
     if (event.type !== 'response.done' || event.response?.status !== 'completed' || !Array.isArray(event.response.output)) return;
@@ -95,12 +96,12 @@ export function connectPhoneControl(config, callId, { onFailure, callerNumber, b
       let result;
       try {
         const args = JSON.parse(item.arguments);
-        if (item.name === 'share_live_captions' && display && display.share(args.enabled)) {
+        if (!officeOpening && item.name === 'share_live_captions' && display && display.share(args.enabled)) {
           socket.send(JSON.stringify({ type: 'session.update', event_id: 'caption_' + item.call_id, session: {
             type: 'realtime', audio: { input: { transcription: args.enabled ? captionTranscription : null } },
           } }), error => { if (error) display.share(false); });
           result = { status: args.enabled ? 'enabled' : 'disabled' };
-        } else result = saraTools(item.name, args);
+        } else result = tools(item.name, args);
       }
       catch { result = { status: 'unavailable' }; }
       socket.send(JSON.stringify({
@@ -191,7 +192,7 @@ export function connectPhoneControl(config, callId, { onFailure, callerNumber, b
           traceOpening('provider.error');
         }
         if (event.type === 'error' || (event.type === 'response.done' && event.response?.status === 'failed')) return fail();
-        respondToSaraTools(event);
+        respondToTools(event);
         if (!protectedOpening) return;
         if (event.type === 'response.created' && !openingResponseId) openingResponseId = event.response?.id;
         if (event.type === 'output_audio_buffer.started' && !openingResponseId) openingResponseId = event.response_id;

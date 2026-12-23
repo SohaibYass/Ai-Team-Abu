@@ -1,10 +1,11 @@
 import { createServer } from 'node:http';
 
 const PATH = '/webhooks/openai/realtime';
-export function createPhoneGateway({ backendOrigin = 'http://127.0.0.1:3001', fetchImpl = globalThis.fetch } = {}) {
+export function createPhoneGateway({ backendOrigin = 'http://127.0.0.1:3001', fetchImpl = globalThis.fetch, officeStream } = {}) {
   const target = new URL(backendOrigin);
   if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1' || target.username || target.password || target.pathname !== '/' || target.search || target.hash) throw new Error('The phone gateway requires a loopback HTTP backend.');
   const server = createServer({ maxHeaderSize: 16384 }, async (request, response) => {
+    if (officeStream && request.url === officeStream.route) return officeStream.handle(request, response);
     const reply = (status, body) => {
       if (response.destroyed || response.writableEnded) return;
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -47,5 +48,6 @@ export function createPhoneGateway({ backendOrigin = 'http://127.0.0.1:3001', fe
   server.requestTimeout = 15000;
   server.headersTimeout = 10000;
   server.maxRequestsPerSocket = 100;
+  if (officeStream) server.on('upgrade', officeStream.upgrade);
   return server;
 }
