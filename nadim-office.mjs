@@ -32,8 +32,10 @@ export function nadimProfile(model,duet=false) {
   };
 }
 
-export function createOffice({caller,model,academy}) {
-  if(!caller || !model) throw new Error('Missing office configuration');
+export function createOffice({caller,callers=[caller],model,academy}) {
+  if(!Array.isArray(callers)||!callers.length||callers.some(n=>typeof n!=='string'||!n.trim())||!model)
+    throw new Error('Missing office configuration');
+  const allowedCallers=new Set(callers);
   const viewers=new Set();
   const state={epoch:0,seq:0,phase:'idle',callerSpeaking:false,online:false,lines:[],briefing:null};
   let expires;
@@ -53,12 +55,12 @@ export function createOffice({caller,model,academy}) {
   // The local phone service has verified the event, caller, deduplication and call slot.
   // Neither display clients nor the route monitor determine who answers.
   function selectOfficeCall(number,createdAt,{duet=false}={}){
-    if(caller!==number||state.phase!=='idle')return;
+    if(!allowedCallers.has(number)||state.phase!=='idle')return;
     clearTimeout(expires);
     const epoch=state.epoch+1,rows=new Map();
     let updateTimer,lastReply;
     academy?.refresh();
-    publish({epoch,phase:'incoming',callerSpeaking:false,lines:[],briefing:null,speaker:null,review:null});
+    publish({epoch,phase:'incoming',callerSpeaking:false,lines:[],briefing:null,speaker:null,review:null,connectedAt:null,canHangup:duet});
     const current=()=>state.epoch===epoch && state.phase!=='idle';
     function rowFor(speaker,id){
       if(typeof id!=='string'||!id)return;
@@ -101,7 +103,7 @@ export function createOffice({caller,model,academy}) {
       }
     }
     const display={
-      connected(){if(current() && state.phase==='incoming')publish({phase:'listening'})},
+      connected(){if(current() && state.phase==='incoming')publish({phase:'listening',connectedAt:Date.now()})},
       event(event){
         const {type,item_id}=event;
         if(!current()||typeof type!=='string')return;
@@ -144,7 +146,7 @@ export function createOffice({caller,model,academy}) {
       end(){
         if(!current())return;
         clearTimeout(updateTimer);
-        publish({phase:'idle',callerSpeaking:false,lines:lines(),briefing:null,speaker:null,review:null});
+        publish({phase:'idle',callerSpeaking:false,lines:lines(),briefing:null,speaker:null,review:null,connectedAt:null,canHangup:false});
         rows.clear();lastReply=undefined;
         expires=setTimeout(clearTranscript,10*60_000);
         expires.unref();

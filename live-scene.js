@@ -17,6 +17,7 @@ const startOfficeLive=(()=>{
     const toggle=$('#toggleTranscript'),clear=$('#clearText'),note=$('#transcriptNote');
     const speakers={abu:'أبو شقرا',nadim:'نديم',leen:'لين، ردّ داخلي من الأكاديميّة'};
     let rows=[],revision=-1,report=null,speaker=null,review=null;
+    let connectedAt,canHangup=false,ending=false;
     function annotation(row){
       if(row.interrupted)return 'انقطع الجواب';
       if(row.failed)return 'تعذّر تفريغ الصوت';
@@ -29,6 +30,8 @@ const startOfficeLive=(()=>{
       report=snapshot.briefing||null;
       speaker=snapshot.speaker;
       review=snapshot.review;
+      connectedAt=snapshot.connectedAt;
+      canHangup=!!snapshot.canHangup;
       if(report?.duet)speakers.leen='لين، الأكاديميّة';
       rows=(snapshot.lines||[]).filter(r=>r&&Object.hasOwn(speakers,r.speaker)&&typeof r.text==='string');
       download.disabled=!rows.some(r=>r.text);
@@ -187,7 +190,23 @@ const startOfficeLive=(()=>{
     });
     refresh();
     connect();
-    return {refresh,report:()=>report,speaker:()=>speaker,caption(){
+    async function hangup(){
+      if(ending||call.phase==='idle'||call.phase==='closing')return;
+      if(link!=='ready'||!canHangup){
+        window.alert('سكّر هالمكالمة من الموبايل.');
+        return;
+      }
+      const epoch=call.epoch;
+      if(!window.confirm('بدّك تسكّر المكالمة الحيّة هلّق؟'))return;
+      ending=true;
+      try{
+        const result=await post('/call/end',{'X-Office-Action':'hangup','X-Office-Epoch':String(epoch)});
+        if(!result.ok)throw Error();
+      }catch{
+        if(epoch===call.epoch)window.alert('ما قدرنا نأكّد السكّرة. إذا الخطّ بعده مفتوح، سكّره من الموبايل.');
+      }finally{ending=false}
+    }
+    return {refresh,hangup,seconds:()=>connectedAt?(Date.now()-connectedAt)/1000:0,report:()=>report,speaker:()=>speaker,caption(){
       const latest=rows.at(-1);
       if(!latest?.text||call.phase==='idle'||call.phase==='incoming'||(review&&!speaker))return;
       if((call.callerSpeaking&&latest.speaker!=='abu')||(call.phase==='speaking'&&latest.speaker!==(speaker||'nadim')))return;

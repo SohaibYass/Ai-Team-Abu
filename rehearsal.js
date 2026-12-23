@@ -3,7 +3,8 @@
   const layer=document.createElement('canvas'),studio=makeStudio(THREE,layer);
   const call=new OfficeCall(),trigger=$('#trigger'),end=$('#end'),pause=$('#pause');
   const live=location.protocol==='http:'&&location.pathname==='/live';
-  if(live||new URLSearchParams(location.search).get('role')==='owner')call.select('owner');
+  const portable=!live&&document.body.hasAttribute('data-portable');
+  if(live||portable||new URLSearchParams(location.search).get('role')==='owner')call.select('owner');
   const roles=[...document.querySelectorAll('[data-role]')];
   const demo=$('#academyDemo');
   const audio=$('#leenAudio'),synth=window.speechSynthesis;
@@ -30,7 +31,7 @@
     synth.speak(phrase);
   };
   window.addEventListener('pagehide',silence);
-  let preview=null,dialAt=0;
+  let preview=null,dialAt=0,connectedAt=0;
   const names=['نديم','الضرائب','السفر','الأكاديمية','العمولات','دخل المحتوى','الشراكات','سارة'];
   const hex=i=>'#'+studio.colors[i].toString(16).padStart(6,'0');
   const colors=['#ffc677','#6bffed'];
@@ -63,6 +64,7 @@
   function simulate(event){
     if(event==='ended'||event==='input_audio_buffer.speech_started'){preview=null;dialAt=0}
     if(event==='incoming')elapsed=0;
+    if(event==='connected')connectedAt=elapsed;
     if(!call.apply({role:call.role,event,epoch:call.epoch+(event==='incoming'?1:0),seq:event==='incoming'?1:call.seq+1}))return;
     // In the manual rehearsal the caller asks a short question after pickup or interruption.
     if(activeRole()&&event==='connected')return simulate('input_audio_buffer.speech_started');
@@ -83,7 +85,7 @@
     }
   }else{
     document.title='مكتب أبو شقرا | بروفة التليفون';
-    $('#subtitle').textContent='بروفة محليّة، خطّ التليفون مش موصول';
+    $('#subtitle').textContent=portable?'عرض تفاعلي عالكمبيوتر، بلا اتّصال حقيقي':'بروفة محليّة، خطّ التليفون مش موصول';
     document.querySelectorAll('.manual').forEach(el=>el.hidden=false);
     roles.forEach(b=>b.onclick=()=>{call.select(b.dataset.role);controls()});
     trigger.onclick=()=>simulate(step[call.phase]);
@@ -97,6 +99,10 @@
     pause.onclick=()=>simulate('output_audio_buffer.stopped');
     end.onclick=()=>simulate('ended');
   }
+  studio.caller.bind(screen,()=>{
+    if(live)liveView?.hangup();
+    else simulate('ended');
+  });
   const W=1600,H=900;
   function demoBrief(){
     return {at:Date.now()+8100,demo:true,message:'الجمعة تصوير للمبتدئين، من الساعة ستّة للساعة تسعة ونصّ المسا. والسبت للمتقدّمين، من ستّة لتسعة بتوقيت بيروت. الدورتين مباشرة على زوم.',courses:[
@@ -206,6 +212,8 @@
     q.consult=brief&&!call.callerSpeaking&&call.phase!=='closing'&&call.phase!=='idle'
       ?Math.max(0,Math.min(1,age*2.7,(12-age)*2.7)):0;
     const camera=flight(t);
+    q.seconds=live?liveView?.seconds():elapsed-connectedAt;
+    q.ended=call.phase==='closing';
     studio.draw(t,q,camera,W/H);
     c.fillStyle=sky;c.fillRect(0,0,W,H);
     for(let i=0;i<220;i++){
@@ -244,7 +252,7 @@
     if(q.consult>0)academyPanel(t,brief,age,q.consult);
     c.save();c.shadowBlur=8;c.shadowColor='#030c19';
     studio.paintBrand(c);
-    caption(live?liveTitle:'بروفة محليّة',800,48,accent(),30);
+    caption(live?liveTitle:portable?(activeRole()?'الخطّ الخاص':'الاستقبال'):'بروفة محليّة',800,48,accent(),30);
     c.restore();
     let row=live&&receiving&&liveView?.caption();
     if(!live&&preview){
@@ -255,12 +263,12 @@
       else if(age<9.5)row={speaker:'لين، مكتب الأكاديميّة',text:age<5.4?'الجمعة تصوير للمبتدئين، من الستّة للتسعة ونصّ المسا.':'والسبت للمتقدّمين، من الستّة للتسعة بتوقيت بيروت.'};
       else if(age<15)row={speaker:'نديم',text:'الأولويّة للجمعة. بقترح نفحص زوم عالخمسة ونصّ. بدّك حضّر مسوّدة تذكير؟'};
     }
-    if(row)drawSubtitles(row);
+    if(row&&studio.caller.captions)drawSubtitles(row);
     else{
       caption(activeRole()?'أبو شقرا  /  نديم':'سارة  /  الاستقبال',800,792,accent(),29);
       caption(status,800,841,'#eefaff',43);
     }
-    if(!live&&!['idle','closing'].includes(call.phase)){
+    if(!live&&!activeRole()&&!['idle','closing'].includes(call.phase)){
       const tm=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
       caption(tm,56,831,accent(),30,'left','ltr');
     }
@@ -282,5 +290,7 @@
     if(prev!==call.phase)controls();
     paint(ms/1000,q);
   }
-  resize();controls();new ResizeObserver(resize).observe(screen);requestAnimationFrame(loop);
+  resize();controls();new ResizeObserver(resize).observe(screen);
+  if(portable)demo.click();
+  requestAnimationFrame(loop);
 })();

@@ -196,19 +196,9 @@ function makeStudio(T, canvas) {
       add(phone,new T.TubeGeometry(pipe,16,.049,8),navy);
       for(let i=0;i<2;i++)ball(phone,navy,i?.153:-.152,i?-.02:.269,.17,.086,.073,.044);
       for(let i=0;i<5;i++)box(phone,mat(c,true),(i-2)*.12,-.726,.124,.056,.09+(.5+.5*Math.sin(i*4.12))*.29,.014);
-    } else {
-      for(let i=0;i<3;i++){
-        slab(item,0x344c6a,0,.216+i*.412,0,1.73,.34,1.05,.102);
-        box(item,0x13233e,0,.216+i*.412,.529,1.55,.238,.035);
-        for(let j=0;j<3;j++)ball(item,mat(j===2?teal:c,true),.34+j*.145,.216+i*.412,.569,.041);
-        box(item,mat(0x649df4,true),-.325,.216+i*.412,.554,.662,.043,.018);
-      }
-      const blue=mat(0x9addee,true);
-      ball(item,blue,0,1.928,0,.545,.521,.31);ball(item,blue,-.508,1.68,0,.378,.333,.274);
-      ball(item,blue,.504,1.686,0,.403,.368,.27);box(item,blue,0,1.622,0,1.054,.546,.449);
     }
   }
-  const owner=makeOwnerView(T,renderer,mini[0].parent);
+  const caller=makePhoneView();
   // A second camera frames the virtual course coordinator during the internal call.
   let academyDesk;
   function drawAcademy(c,t,age,talking){
@@ -250,8 +240,6 @@ function makeStudio(T, canvas) {
       lamps[i].material.opacity=.25+(state.on.includes(i)?.34+.1*Math.sin(t*5):0);
     }
     for(let i=0;i<2;i++){const k=T.MathUtils.smoothstep(w,11,20);mini[i].parent.visible=k>.005;mini[i].parent.scale.setScalar(k);mini[i].position.y=.12+.08*Math.sin(2*t+i);mini[i].rotation.y=.105*Math.sin(t+i);}
-    mini[0].position.x=-.71;mini[0].position.z=-.03;mini[0].scale.setScalar(.6);
-    owner.update(t,state.split,state.mobile,state.abu);
     sara.update(t,state.focus===7?state.lift:0,state.sara,state.focus===7&&state.ring);
     nadim.update(t,state.focus===0?state.lift:0,state.nadim,state.focus===0&&state.ring);
     renderer.render(scene,camera);
@@ -260,8 +248,13 @@ function makeStudio(T, canvas) {
   function composite(c,t,state){
     const shift=(255-202*(state.consult||0))*(state.split||0);
     c.drawImage(renderer.domElement,shift,0,1600,900);
-    if(state.split>0)owner.paint(c,t,state.split,state.abu>.1);
+    const base=mini[0].parent;
+    if(base.visible){
+      const v=at(base,0,.18,0).project(camera);
+      caller.overview(c,(v.x+1)*800+shift,(1-v.y)*450,base.scale.x*27.7/(camera.right-camera.left));
+    }
+    caller.paint(c,t,state);
     return shift;
   }
-  return {renderer,draw,camera,islands,colors,at,composite,paintBrand,drawAcademy};
+  return {renderer,draw,camera,islands,colors,at,composite,paintBrand,drawAcademy,caller};
 }

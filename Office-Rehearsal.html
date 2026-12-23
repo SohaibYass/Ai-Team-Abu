@@ -43,7 +43,6 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
     <div><h1>مكتب أبو شقرا</h1><p id="subtitle"></p></div>
     <p id="connection" hidden></p>
     <nav class="group manual" aria-label="المشاهد" hidden>
-      <a href="Abu-Shakra.html">أبو شقرا بالـ3D</a>
       <a href="AiKnowmads-Office.html">العرض الكامل</a>
     </nav>
     <div class="group manual" role="group" aria-label="اختار مين عم يدقّ قبل الرنّة" hidden>
@@ -51,7 +50,9 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
       <button data-role="owner" aria-pressed="false">أبو شقرا بيدقّ لنديم</button>
     </div>
   </header>
-  <canvas width="1600" height="900" aria-label="مكتب نديم بالنصّ وسبعة مكاتب قدّامه، وأبو شقرا عاليسار"></canvas>
+  <div class="call-viewer"><div class="call-frame">
+    <canvas width="1600" height="900" aria-label="مكتب نديم بالنصّ وسبعة مكاتب قدّامه، وشاشة اتّصال أبو شقرا عاليسار"></canvas>
+  </div></div>
   <footer>
     <div><strong class="monitor" role="status" id="status"></strong><p id="hint"></p></div>
     <button id="leenAudio" hidden>سمّعني ردّ لين عالكمبيوتر</button>
@@ -78,9 +79,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
 <script src="three-0.160.0.min.js"></script>
 <script src="cast.js"></script>
 <script src="departments.js"></script>
-<script src="abu-body.js"></script>
-<script src="abu-head.js"></script>
-<script src="abu.js"></script>
+<script src="phone-view.js"></script>
 <script src="stage.js"></script>
 <script src="office-call.js"></script>
 <script src="rehearsal.js"></script>

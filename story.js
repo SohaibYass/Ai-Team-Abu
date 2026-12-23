@@ -95,7 +95,7 @@ function animateOffice(root) {
     const split=gate(t,15.10,29.52,.68);
     const mobile=clamp((t-15.72)/.99)-clamp((t-28.14)/.90);
     const abu=gate(t,16.86,18.79)+gate(t,23.24,26.01);
-    return {focus,on,sara,nadim,ring,lift,split,mobile,abu};
+    return {focus,on,sara,nadim,ring,lift,split,mobile,abu,seconds:t-16.02,ended:t>=28.46};
   }
   function caption(t){
     const fri=choice==='friday';
@@ -191,8 +191,10 @@ function animateOffice(root) {
     bottom.addColorStop(0,'#020a1600');bottom.addColorStop(.51,'#020b1ce8');bottom.addColorStop(1,'#020a17ff');
     ctx.fillStyle=bottom;ctx.fillRect(0,710,W,H-710);
     const [start,who,say,id]=caption(t);
-    text(who,800,788,28,hex(id),700);
-    text(say,800,838,42,'#ffffff',600,'center','rtl',1490);
+    if(!q.split||studio.caller.captions){
+      text(who,800,788,28,hex(id),700);
+      text(say,800,838,42,'#ffffff',600,'center','rtl',1490);
+    }
     ctx.restore();
     return {who,say,start};
   }
@@ -248,6 +250,9 @@ function animateOffice(root) {
   };
   progress.oninput=()=>{waiting=false;playing=false;frame(Number(progress.value));controls()};
   if(film){root.makeFrame=frame;frame(0);return}
+  studio.caller.bind(canvas,()=>{
+    waiting=false;playing=true;frame(28.46);controls();
+  },()=>frame(time));
   if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)playing=false;
   restore(window.openai?.widgetState);
   window.addEventListener('openai:set_globals',e=>{

@@ -6,6 +6,26 @@ import {connectOfficeVoices} from '../src/services/officeVoices.js';
 import {createOffice} from '../../nadim-office.mjs';
 import {officeIntent} from '../src/services/officeIntent.js';
 
+test('Both registered callers can reach Nadim one at a time without sharing the last call',()=>{
+  const office=createOffice({callers:['owner-demo','guest-demo'],model:'mock'});
+  const dial=number=>office.selectOfficeCall(number,0,{duet:true});
+  assert.equal(dial('unknown'),undefined);
+  const first=dial('owner-demo');
+  first.display.connected();
+  first.display.event({type:'response.output_audio_transcript.done',item_id:'a',transcript:'private simulated words'});
+  assert.equal(dial('guest-demo'),undefined);
+  first.display.end();
+  assert.equal(office.snapshot().lines.length,1);
+  const second=dial('guest-demo');
+  assert.equal(second.session.audio.output.voice,'cedar');
+  assert.deepEqual(office.snapshot().lines,[]);
+  assert.equal(dial('owner-demo'),undefined);
+  second.display.end();
+  assert.equal(dial('unknown'),undefined);
+  dial('owner-demo').display.end();
+  assert.throws(()=>createOffice({callers:[],model:'mock'}));
+});
+
 // No network, profile, real phone numbers, Tailscale or microphones.
 function fixture(test,stopAfterOpening=false){
   const sockets=[],stops=[],log=[];

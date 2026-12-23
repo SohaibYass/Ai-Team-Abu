@@ -1,18 +1,23 @@
 from pathlib import Path
 import base64
+import re
 import sys
+import zipfile
 
 root=Path(__file__).resolve().parent
 def read(name):
     return (root/name).read_text(encoding="utf-8")
 
-license_text=read("THREE-LICENSE.txt")
-code="/* "+license_text+" */"+chr(10)+chr(10).join(read(name) for name in (
-    "three-0.160.0.min.js","cast.js","departments.js","abu-body.js","abu-head.js","abu.js","stage.js","story.js"))
-for asset in ('drei-zinnen.png','AKM_3_cream.png','AbuShakra-Adventure.png'):
-    data=base64.b64encode((root/asset).read_bytes()).decode('ascii')
-    code=code.replace(f"'{asset}'", f"'data:image/png;base64,{data}'")
-fragment=read("office.fragment.html").replace("<!-- office-bundle -->","<script>"+code+"</script>")
+def bundle(*scripts):
+    source="/* "+read("THREE-LICENSE.txt")+" */\n"+"\n".join(read(name) for name in scripts)
+    for asset in ('AKM_3_cream.png','AbuShakra-Adventure.png','Abu-Shakra-Contact.png'):
+        data=base64.b64encode((root/asset).read_bytes()).decode('ascii')
+        source=source.replace(f"'{asset}'", f"'data:image/png;base64,{data}'")
+    return "<script>"+source+"</script>"
+
+scene=("three-0.160.0.min.js","cast.js","departments.js","phone-view.js","stage.js")
+code=bundle(*scene,"story.js")
+fragment=read("office.fragment.html").replace("<!-- office-bundle -->",code)
 if len(sys.argv)>1:
     Path(sys.argv[1]).write_text(fragment,encoding='utf-8')
 head="""<!doctype html>
@@ -32,3 +37,15 @@ output{color:#bbd1e8;font-size:.86rem;font-variant-numeric:tabular-nums}
 </style></head>
 <body><main>"""
 (root/'AiKnowmads-Office.html').write_text(head+fragment+'</main></body></html>',encoding='utf-8')
+
+# The PC edition has no launcher, backend, pairing code or dependency on sibling files.
+portable=read('Office-Rehearsal.html').replace('<body>','<body data-portable>')
+portable=re.sub(r'^[ \t]*<nav .*?</nav>\n', '', portable, flags=re.DOTALL|re.MULTILINE)
+portable=re.sub(r'<script src="[^"]+"></script>', '', portable)
+portable=portable.replace('</body>',bundle(*scene,'office-call.js','rehearsal.js')+'</body>')
+(root/'Abu-Shakra-Call.html').write_text(portable,encoding='utf-8')
+with zipfile.ZipFile(root/'Abu-Shakra-Pitch.zip','w',zipfile.ZIP_DEFLATED) as pitch:
+    for page in ('Abu-Shakra-Call.html','AiKnowmads-Office.html'):
+        entry=zipfile.ZipInfo(page)
+        entry.compress_type=zipfile.ZIP_DEFLATED
+        pitch.writestr(entry,(root/page).read_bytes())

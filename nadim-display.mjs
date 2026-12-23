@@ -2,10 +2,10 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 
-const assets=['Office-Rehearsal.html','three-0.160.0.min.js','cast.js','departments.js','abu-body.js','abu-head.js','abu.js','stage.js','office-call.js','live-scene.js','rehearsal.js','drei-zinnen.png','AKM_3_cream.png','AbuShakra-Adventure.png'];
+const assets=['Office-Rehearsal.html','three-0.160.0.min.js','cast.js','departments.js','phone-view.js','stage.js','office-call.js','live-scene.js','rehearsal.js','AKM_3_cream.png','AbuShakra-Adventure.png','Abu-Shakra-Contact.png'];
 const makeKey=()=>randomBytes(32).toString('base64url');
 
-export function createDisplay({office,key=makeKey(),onStop}) {
+export function createDisplay({office,key=makeKey(),onStop,onHangup}) {
   const page=new Map(assets.map(name=>[name.endsWith('.html')?'/live':'/'+name,readFileSync(new URL(name,import.meta.url))]));
   const cookie='nadim_stage='+makeKey();
   const streams=new Set();
@@ -37,6 +37,13 @@ export function createDisplay({office,key=makeKey(),onStop}) {
       return end(204);
     }
     if(!(req.headers.cookie||'').split(/;\s*/).includes(cookie))return end(403);
+    if(req.method==='POST' && url==='/call/end' && req.headers.origin===origin &&
+       req.headers['x-office-action']==='hangup' && onHangup){
+      const current=office.snapshot();
+      if(!current.canHangup || current.phase==='idle' ||
+         req.headers['x-office-epoch']!==String(current.epoch))return end(409);
+      return end(onHangup()?204:409);
+    }
     if(req.method==='POST' && url==='/transcript/clear' && req.headers.origin===origin &&
        req.headers['x-office-action']==='clear'){
       return end(office.clearTranscript()?204:409);

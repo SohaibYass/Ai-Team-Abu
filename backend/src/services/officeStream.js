@@ -46,9 +46,17 @@ export function createOfficeStream({profile,config,office,log}){
       if(!signed(token,req.headers['x-twilio-signature'],origin+route,form))return reply(403);
       const id=form.get('CallSid'),caller=form.get('From');
       if(closing||form.get('AccountSid')!==account||form.get('To')!==number||form.get('Direction')!=='inbound'||
-         !config.phoneAllowedCallers.includes(caller)||!/^CA[a-f\d]{32}$/i.test(id))return reply(200,reject);
+         !/^CA[a-f\d]{32}$/i.test(id))return reply(200,reject);
+      if(!config.phoneAllowedCallers.includes(caller)){
+        log('office-call-rejected unlisted-caller');
+        return reply(200,reject);
+      }
       if(active?.id===id&&!active.peer)return reply(200,active.xml);
-      if(active||office.snapshot().phase!=='idle'||ledger.claim(id,id,{attempt:true})!=='new')return reply(200,reject);
+      if(active||office.snapshot().phase!=='idle'){
+        log('office-call-rejected line-in-use');
+        return reply(200,reject);
+      }
+      if(ledger.claim(id,id,{attempt:true})!=='new')return reply(200,reject);
       const selected=office.selectOfficeCall(caller,undefined,{duet:true});
       if(!selected)return reply(200,reject);
       const ticket=randomBytes(32).toString('base64url');
@@ -100,7 +108,11 @@ export function createOfficeStream({profile,config,office,log}){
       });
     });
   }
-  return {route,handle,upgrade,close(){
+  return {route,handle,upgrade,hangup(){
+    if(!active)return false;
+    end(active,'display-hangup');
+    return true;
+  },close(){
     closing=true;end(active);for(const socket of sockets.clients)socket.terminate();sockets.close();ledger.close();
   }};
 }

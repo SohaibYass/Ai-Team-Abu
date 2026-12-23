@@ -59,15 +59,14 @@ try{
   delete process.env.NADIM_PHONE_SETTINGS;
   const twilio=process.env.NADIM_TWILIO?JSON.parse(process.env.NADIM_TWILIO):null;
   delete process.env.NADIM_TWILIO;
-  const [pilot]=config.phoneAllowedCallers;
-  if(!config.phoneEnabled||config.phoneOpenToAll||config.phoneAllowedCallers.length!==1||
+  if(!config.phoneEnabled||config.phoneOpenToAll||!config.phoneAllowedCallers.length||
     config.phoneGatewayPort!==3002||config.port!==3001||config.saraReminderVoice)throw Error();
   step='checking-existing-route';
   const current=await serve();
   if([current,...Object.values(current.Foreground||{})].some(uses443))throw Error();
   const target='http://127.0.0.1:'+config.phoneGatewayPort;
-  office=createOffice({caller:pilot,model:config.realtimeModel,academy:createAcademy()});
-  display=createDisplay({office,key,onStop:stop});
+  office=createOffice({callers:config.phoneAllowedCallers,model:config.realtimeModel,academy:createAcademy()});
+  display=createDisplay({office,key,onStop:stop,onHangup:()=>officeStream?.hangup()});
   step='opening-screen';
   await listen(display.server,4178);
   step='opening-phone';
