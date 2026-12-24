@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {randomBytes} from 'node:crypto';
 
-const assets=['Office-Rehearsal.html','three-0.160.0.min.js','cast.js','departments.js','phone-view.js','stage.js','office-call.js','live-scene.js','rehearsal.js','AKM_3_cream.png','AbuShakra-Adventure.png','Abu-Shakra-Contact.png'];
+const assets=['Office-Rehearsal.html','three-0.160.0.min.js','office-demo.js','cast.js','departments.js','phone-view.js','rooms.js','stage.js','office-call.js','live-scene.js','office-trailer.js','rehearsal.js','AKM_3_cream.png','AbuShakra-Adventure.png','Abu-Shakra-Contact.png'];
 const makeKey=()=>randomBytes(32).toString('base64url');
 
 export function createDisplay({office,key=makeKey(),onStop,onHangup}) {

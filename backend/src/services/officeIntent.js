@@ -15,9 +15,9 @@ function missedReply(text){
 }
 
 function invitesLeen(text){
-  return /(?:^| )و?(?:دق|اسال|جيب|وصل|نادي|احكي|اتصل|حكيني|سمعني|تدق|تتصل|تسال|عيد الاتصال) .{0,22}(?:لين|leen|lean)(?: |$)/u.test(text)
+  return /(?:^| )و?(?:دق|اسال|اتصل|تدق|تتصل|تسال|عيد الاتصال) .{0,22}(?:لين|leen|lean)(?: |$)/u.test(text)
     || /(?:^| )و?دقل?لين(?: |$)/u.test(text)
-    || /\b(?:call|ask|speak to|talk to|connect)(?: again)? (?:with |to )?(?:lean|leen|lynn)\b/u.test(text);
+    || /\b(?:call|ask)(?: again)? (?:with |to )?(?:lean|leen|lynn)\b/u.test(text);
 }
 
 // Only handle clear requests locally. Leave other questions to the conversation.
@@ -46,7 +46,7 @@ export function officeIntent(transcript,hasBriefing=false){
   const schedule=/(?:شو (?:في|عنا|عندي|عندنا|عاملين|لازم|ناطرنا|ناطرني)|ايش عند|ماذا لدينا|شوف|شيك|راجع|مواعيد|جدول|روزنام|رزنام|دورات|كورسات|برنامج|اولوي|كالندر|what.*(?:have|got|on|planned|doing|happening)|check|schedule|calendar|classes|courses|plans|coming up|priorit)/u.test(text);
   if(week&&schedule)return 'week';
   if(hasBriefing&&again&&refresh)return 'schedule';
-  if(/(?:شو|ايش|راجع|شيك|شوف|عطيني|خبرني).{0,28}(?:جدول|مواعيد|روزنام|رزنام|كالندر|دورات|كورسات|الجمعة|السبت)|(?:check|whats|what is|show|read|review).{0,24}\b(?:calendar|schedule|classes|courses)\b/u.test(text))return 'schedule';
+  if(/(?:^| )و?(?:شو|ايش|راجع|شيك|شوف|عطيني|خبرني) .{0,28}(?:جدول|مواعيد|روزنام|رزنام|كالندر|دورات|كورسات|الجمعة|السبت)|\b(?:check|whats|what is|show|read|review)\b.{0,24}\b(?:calendar|schedule|classes|courses)\b/u.test(text))return 'schedule';
   if(/^(?:(?:يا|و|اهلا|اهلين|مرحبا|هلا|صباح الخير|مسا الخير|نديم|نضيم|كيفك|كيف حالك|شو اخبارك|شو في ما في|شو عم (?:بتعمل|تعمل|تساوي)|شو بتعمل|شو عامل|كيف الامور|hi|hey|hello|and|so|nadim|nadeem|how are you(?: doing)?|hows it going|what are you doing|what are you up to|whats up|today|هلأ|هلق)(?: |$))+$/u.test(text.replace(/وشو/g,'و شو')))return 'greeting';
   return 'reply';
 }

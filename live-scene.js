@@ -15,7 +15,8 @@ const startOfficeLive=(()=>{
     connection.hidden=false;
     const transcript=$('#transcript'),turns=$('#turns'),download=$('#download');
     const toggle=$('#toggleTranscript'),clear=$('#clearText'),note=$('#transcriptNote');
-    const speakers={abu:'أبو شقرا',nadim:'نديم',leen:'لين، ردّ داخلي من الأكاديميّة'};
+    const speakers={abu:'أبو شقرا',...Object.fromEntries(officeDemo.desks.map(d=>[d.speaker,d.label]))};
+    let direct=null,numbers=false;
     let rows=[],revision=-1,report=null,speaker=null,review=null;
     let connectedAt,canHangup=false,ending=false;
     function annotation(row){
@@ -30,9 +31,10 @@ const startOfficeLive=(()=>{
       report=snapshot.briefing||null;
       speaker=snapshot.speaker;
       review=snapshot.review;
+      direct=officeDemo.desks[snapshot.directDesk]||null;
+      numbers=!!snapshot.numbers;
       connectedAt=snapshot.connectedAt;
       canHangup=!!snapshot.canHangup;
-      if(report?.duet)speakers.leen='لين، الأكاديميّة';
       rows=(snapshot.lines||[]).filter(r=>r&&Object.hasOwn(speakers,r.speaker)&&typeof r.text==='string');
       download.disabled=!rows.some(r=>r.text);
       clear.disabled=!rows.length||snapshot.phase!=='idle';
@@ -88,7 +90,7 @@ const startOfficeLive=(()=>{
         unpaired:['الشاشة بحاجة لربط','افتح مشغّل نديم للمشاهدة','فِيك تدقّ من موبايلك المسجّل حتى لو الشاشة مش مربوطة.'],
         lost:['البثّ مقطوع','انقطع البثّ عن الشاشة','عم نرجع نوصل تلقائيّاً. إذا كنت عالمكالمة كمّل من الموبايل.'],
         offline:['بوّابة التليفون مش موصولة','الخطّ مش جاهز','ناطرين ترجع بوّابة التليفون.'],
-        ready:['الخطّ موصول','نديم جاهز يردّ','دقّ من موبايلك المسجّل. نديم بيردّ عكلّ مكالمة حتّى لو سكّرت الشاشة.']
+        ready:['الخطّ موصول','نديم جاهز يردّ','دقّ من موبايلك المسجّل واحكي عَ طبيعتك. فيك تطلب أيّ حدا باسمه أو بشغله.']
       }[link];
       let text=label,detail=note;
       if(receiving&&active){
@@ -110,7 +112,11 @@ const startOfficeLive=(()=>{
         if(review==='recall'){
           text='نديم عم يرجع لحكيكن';
           detail='من نفس المكالمة، من دون اتّصال جديد بلين.';
-        }else detail='مكتب 03، جدول الأكاديميّة العام بتوقيت بيروت';
+        }else detail=report?.enrollment?'أرقام تجريبيّة لدورة التصوير':'مكتب 03، جدول الأكاديميّة العام بتوقيت بيروت';
+      }
+      if(receiving&&active&&direct){
+        text=call.callerSpeaking?'أبو شقرا عم يحكي':direct.label+(call.phase==='speaking'?' عالخطّ':' معك مباشرة');
+        detail='صوتك واصل مباشرة. فيك تكمّل الحكي، تطلب حدا تاني أو ترجع لنديم.';
       }
       print(status,text);
       print(connection,tag);
@@ -119,7 +125,7 @@ const startOfficeLive=(()=>{
       main.dataset.callerSpeaking=String(receiving&&call.callerSpeaking);
       main.dataset.connection=link;
       main.style.setProperty('--tone',link==='ready'?'#6bffed':'#ffc677');
-      show(text,receiving&&review?text:tag,receiving);
+      show(text,receiving&&direct?'مباشرة مع '+direct.label:receiving&&review?text:tag,receiving);
     }
 
     function post(path,headers){
@@ -206,7 +212,7 @@ const startOfficeLive=(()=>{
         if(epoch===call.epoch)window.alert('ما قدرنا نأكّد السكّرة. إذا الخطّ بعده مفتوح، سكّره من الموبايل.');
       }finally{ending=false}
     }
-    return {refresh,hangup,seconds:()=>connectedAt?(Date.now()-connectedAt)/1000:0,report:()=>report,speaker:()=>speaker,caption(){
+    return {refresh,hangup,directDesk:()=>direct?.id,numbers:()=>numbers,seconds:()=>connectedAt?(Date.now()-connectedAt)/1000:0,report:()=>report,speaker:()=>speaker,caption(){
       const latest=rows.at(-1);
       if(!latest?.text||call.phase==='idle'||call.phase==='incoming'||(review&&!speaker))return;
       if((call.callerSpeaking&&latest.speaker!=='abu')||(call.phase==='speaking'&&latest.speaker!==(speaker||'nadim')))return;

@@ -8,7 +8,6 @@ function animateOffice(root) {
   const ease=x=>(x=clamp(x),x*x*x*(x*(x*6-15)+10));
   const ramp=(t,a,b)=>ease((t-a)/(b-a)),gate=(t,a,b,width=.22)=>ramp(t,a,a+width)*(1-ramp(t,b-width,b));
   const film=!!root.dataset.film;
-  const dept=['نديم، المساعد الخاص','الضرائب','السفر','الأكاديمية','العمولات','دخل المحتوى','الشراكات','سارة'];
   let time=0,mode='tour',choice='friday',waiting=false,playing=true,last=0;
   let hiRes=1;
   const sc=()=> {
@@ -57,24 +56,10 @@ function animateOffice(root) {
       c.stroke();
     }
   }
-  function path(a,b,c,strength,clock,bend=0,reverse=false){
-    if(reverse){const q=a;a=b;b=q}
-    const [xa,ya]=a,[xb,yb]=b,xc=(xa+xb)/2,yc=(ya+yb)/2+bend;
-    ctx.save();ctx.beginPath();ctx.moveTo(xa,ya);ctx.quadraticCurveTo(xc,yc,xb,yb);ctx.strokeStyle=c;
-    ctx.globalAlpha*=strength;ctx.shadowColor=c;ctx.shadowBlur=12;ctx.lineWidth=3.1;ctx.stroke();
-    ctx.lineWidth=1.2;ctx.strokeStyle='#ccfaff';ctx.stroke();ctx.shadowBlur=0;
-    for(let j=0;j<10;j++){
-      const u=(clock-j*.009+5)%1,v=1-u;
-      const x=v*v*xa+2*v*u*xc+u*u*xb,y=v*v*ya+2*v*u*yc+u*u*yb;
-      if(!j)bloom(x,y,21,21,c,.91);
-      ctx.fillStyle=j?'#8aefff':'#ffffff';ctx.beginPath();ctx.arc(x,y,5-j*.4,0,TAU);ctx.fill();
-    }
-    ctx.restore();
-  }
   function cameraPath(t) {
-    const overview=[0,1.15,1.08,27.7,.012*Math.sin(.82*t),.59];
-    const receptionist=[11.36,1.074,4.69,3.15+.17*Math.cos(t*.74),-.57+.048*(t-5),.151+.032*Math.sin(t*.8)];
-    const manager=[0,2.4,-2.62,6.85+.14*Math.cos(t*.52),-.073+.055*Math.sin((t-20)*.4),.15+.022*Math.sin(t*.5)];
+    const overview=studio.floor.home();
+    const receptionist=studio.floor.inside(7,t);
+    const manager=studio.floor.inside(0,t);
     function fly(a,b,r){
       const w=Math.exp(lerp(Math.log(a[3]),Math.log(b[3]),r));
       const f=(a[3]-w)/(a[3]-b[3]);
@@ -117,19 +102,9 @@ function animateOffice(root) {
     ];
     return lines.filter(q=>q[0]<=t).pop();
   }
-  function label(x,y,i,active) {
-    const w=i===0?272:197,h=i===0?48:46,c=hex(i);
-    ctx.save();if(active){ctx.shadowBlur=18;ctx.shadowColor=c+'99';}
-    rect(x-w/2,y-h/2,w,h,12,'#07162df5',active?c:c+'81',active?2:1.6);
-    ctx.shadowBlur=0;
-    text(String(i).padStart(2,'0'),x-w/2+27,y+1,19,c,700,'center','ltr');
-    line([x-w/2+51,y-10],[x-w/2+51,y+10],c+'75',1.25);
-    text(dept[i],x+22,y+1,i?25:26,'#f5faff',600,'center','rtl',w-67);
-    ctx.restore();
-  }
   function render(t) {
     const v=cameraPath(t),q=state(t);studio.draw(t,q,v,W/H);
-    const map=ramp(v[3],22.2,27.5);
+    const map=ramp(v[3],15,22.5);
     ctx.save();ctx.drawImage(sky,0,0,W,H);
     const onSara=t>3.1&&t<12;
     bloom(782,342,814,515,'#114f7c',.68);
@@ -140,31 +115,7 @@ function animateOffice(root) {
       line([800+i*125+670,921],[800+i*125-530,198],'#448db827',1.2);
     }
     ctx.restore();
-    if(map>0) {
-      ctx.save();ctx.globalAlpha=map;
-      const hub=point(0,0,0,.7),phone=project(new THREE.Vector3(9.84,.12,-3.18));
-      for(let i=1;i<=7;i++){
-        const p=point(i,0,.26,-.7),act=q.on.includes(i);
-        path(hub,p,act?hex(i):'#3eb4e7',act?.98:.26,.78*t+i/9,i===4?0:-65,t<12.9&&i===7);
-        const [x,y]=point(i,0,-.46,.04);bloom(x,y+16,141,56,hex(i),act?.75:.29);
-      }
-      path(phone,point(7,0,.4,-.7),hex(7),q.focus===7&&q.ring?.99:.45,t*.78,3);
-      path(point(0,-.85,.2,0),project(new THREE.Vector3(-9.85,.12,-3.18)),'#68baff',.46,.39*t,-43);
-      const [x,y]=point(0,0,0,0);bloom(x,y+35,392,121,hex(0),.3);
-      ctx.restore();
-    }
     const offset=studio.composite(ctx,t,q);
-    if(map>.01) {
-      ctx.save();ctx.globalAlpha=map;
-      for(let i=1;i<=7;i++){const [x,y]=point(i,0,-.32,1.35);label(x,y+38,i,q.on.includes(i));}
-      const [x,y]=point(0,0,-.335,1.54);label(x,y+26,0,q.on.includes(0));
-      const details=[[-9.84,'أبو شقرا','#8edaff'],[9.84,'اتّصال خارجي','#ffcc82']];
-      for(const [world,str,col] of details){
-        const [px,py]=project(new THREE.Vector3(world,-.19,-1.69));
-        text(str,px,py+26,25,col,600);
-      }
-      ctx.restore();
-    }
     if(q.ring){
       const [phoneX,y]=point(q.focus,-.54,.95,.53),x=phoneX+offset;
       for(let n=0;n<3;n++){
@@ -190,6 +141,7 @@ function animateOffice(root) {
     const bottom=ctx.createLinearGradient(0,710,0,H);
     bottom.addColorStop(0,'#020a1600');bottom.addColorStop(.51,'#020b1ce8');bottom.addColorStop(1,'#020a17ff');
     ctx.fillStyle=bottom;ctx.fillRect(0,710,W,H-710);
+    studio.floor.directory(ctx,camera,t,q,map);
     const [start,who,say,id]=caption(t);
     if(!q.split||studio.caller.captions){
       text(who,800,788,28,hex(id),700);

@@ -5,6 +5,21 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {connectOfficeVoices} from '../src/services/officeVoices.js';
 import {createOffice} from '../../nadim-office.mjs';
 import {officeIntent} from '../src/services/officeIntent.js';
+import {directRequest,wantsNumbers} from '../src/services/officeDesks.js';
+import {createOfficeMic} from '../src/services/officeAudio.js';
+
+function assertOnlyTransfer(response){
+  assert.equal(response.tool_choice,'auto');
+  assert.deepEqual(response.tools.map(tool=>tool.name),['transfer_to_desk']);
+}
+
+test('Common spoken requests cover both languages without rerouting a repeat or calendar question',()=>{
+  for(const s of ['بدي لين','ممكن إحكي مع لين؟','وصلني بلين','نديم حوّلني ع لين','دق للين خليني احكي معها',
+    'Can I speak to Leen please?', 'I want to go directly to Lean', 'put Leen on'])assert.equal(directRequest(s),3,s);
+  for(const s of ['رجعيني ع نديم','رجّعني لنديم','back to Nadeem'])assert.equal(directRequest(s,true),0,s);
+  for(const s of ['شو قالت لين','what did Lean say','دق للين','ask Leen','كيفك نديم؟'])assert.equal(directRequest(s),undefined,s);
+  assert.equal(wantsNumbers('شو ناطرني هالأسبوع؟'),false);
+});
 
 test('Both registered callers can reach Nadim one at a time without sharing the last call',()=>{
   const office=createOffice({callers:['owner-demo','guest-demo'],model:'mock'});
@@ -54,10 +69,14 @@ function fixture(test,stopAfterOpening=false){
       this.event('response.done',{response:{id:this.id,output,
         status:reason?'incomplete':'completed',status_details:{reason}}});
     }
-    ask(transcript='خبرني أكتر'){
-      const item_id='caller-'+this.sent.length;
-      this.event('input_audio_buffer.speech_started',{item_id});
-      this.event('input_audio_buffer.speech_stopped',{item_id});
+    transfer(desk){
+      this.created();
+      this.done(null,[{type:'function_call',name:'transfer_to_desk',call_id:'test-'+this.id,arguments:JSON.stringify({desk})}]);
+    }
+    ask(transcript='خبرني أكتر',start,end){
+      const item_id='caller-'+sockets.indexOf(this)+'-'+this.sent.length;
+      this.event('input_audio_buffer.speech_started',{item_id,audio_start_ms:start});
+      this.event('input_audio_buffer.speech_stopped',{item_id,audio_end_ms:end});
       this.event('input_audio_buffer.committed',{item_id});
       if(transcript!==null)this.event('conversation.item.input_audio_transcription.completed',{item_id,transcript});
       return item_id;
@@ -151,7 +170,7 @@ test('An ordinary question after a complete summary uses the briefing and keeps 
   leen.audio('guest sample');leen.done();ack();
   host.audio('summary sample');host.done();ack();
   host.ask('وشو وقت دورة الجمعة؟');
-  assert.equal(host.request().tool_choice,'none');
+  assertOnlyTransfer(host.request());
   assert.match(host.request().instructions,/guest sample/);
   assert.match(host.request().instructions,/summary sample/);
   assert.equal(office.snapshot().briefing,null);
@@ -186,7 +205,7 @@ test('Missing recognition and a follow-up stay with Nadim. An explicit new invit
   assert.ok(host.sent.some(e=>e.type==='response.cancel'));
   await delay(1340);
   const delayed=host.request();
-  assert.equal(delayed.tool_choice,'none');
+  assertOnlyTransfer(delayed);
   assert.match(delayed.instructions,/guest sample/);
   host.event('conversation.item.input_audio_transcription.completed',{item_id,transcript:'دق للين'});
   assert.equal(host.request(),delayed);
@@ -317,7 +336,7 @@ test('Leen disconnects after two seconds, then Nadim is cut short, caller still 
   assert.match(host.request().instructions,/Finish/);
   host.audio();host.done('max_output_tokens');ack();
   assert.ok(!peer.sent.some(e=>e.event==='clear'));
-  host.ask();assert.equal(host.request().tool_choice,'none');
+  host.ask();assertOnlyTransfer(host.request());
   assert.match(host.request().instructions,/"leenStatus":"incomplete"/);
   host.audio();host.done();ack();
   assert.equal(office.snapshot().phase,'listening');
@@ -331,7 +350,7 @@ test('An interruption discards queued guest audio and late marks cannot restart 
   assert.equal(peer.sent.at(-1).event,'clear');
   assert.equal(office.snapshot().briefing,null);
   assert.equal(leen.readyState,3);
-  assert.equal(host.request().tool_choice,'none');
+  assertOnlyTransfer(host.request());
   assert.doesNotMatch(host.request().instructions,/private simulated words/);
   assert.match(host.request().instructions,/"leenStatus":"incomplete"/);
 });
@@ -342,7 +361,7 @@ test('An empty guest and failed fallback return to listening without looping',t=
   host.created();host.done();
   host.created();host.done();
   assert.equal(office.snapshot().phase,'listening');
-  host.ask();assert.equal(host.request().tool_choice,'none');
+  host.ask();assertOnlyTransfer(host.request());
   assert.match(host.request().instructions,/"leenStatus":"incomplete"/);
 });
 
@@ -354,6 +373,243 @@ test('A dropped host session can reconnect on the same carrier stream',async t=>
   const replacement=sockets[3];replacement.start();
   replacement.audio();replacement.done();ack();
   assert.equal(office.snapshot().phase,'listening');
-  replacement.ask();assert.equal(replacement.request().tool_choice,'none');
+  replacement.ask();assertOnlyTransfer(replacement.request());
   assert.match(replacement.request().instructions,/"leenStatus":"incomplete"/);
+});
+
+test('Leen stays on the line for follow ups and Nadim can recall delivered figures',t=>{
+  const {host,sockets,office,ack,reviews,backend}=fixture(t,true);
+  assert.equal(host.sent[0].session.audio.output.speed,1.12);
+  const first=Buffer.alloc(8000,177).toString('base64');
+  backend.input(first);
+  host.ask('يا نديم، حوّلني عَ لين، قديش في مسجّلين؟',0,1000);
+  assert.equal(office.snapshot().directDesk,3);
+  assert.equal(office.snapshot().numbers,true);
+  const guest=sockets[2];guest.start();
+  assert.equal(guest.sent[0].session.audio.output.voice,'marin');
+  assert.equal(guest.sent[0].session.audio.output.speed,1.09);
+  assert.match(guest.request().instructions,/25.*3.*22/);
+  assert.deepEqual(guest.sent.at(-2).item.content[0],{type:'input_audio',audio:first});
+  guest.audio('بهالمثال خمسة وعشرين');guest.done();ack();
+  backend.input(first);
+  guest.ask('قديش بعد ناطرين؟',0,1000);
+  assert.equal(sockets.length,3);
+  assert.equal(guest.sent.at(-2).type,'input_audio_buffer.append');
+  assertOnlyTransfer(guest.request());
+  guest.audio('تلاتة بعدن ناطرين التأكيد');guest.done();ack();
+  assert.equal(office.snapshot().lines.at(-1).speaker,'leen');
+  guest.ask('تمام، رجّعيني لنديم.');guest.transfer('nadim');
+  assert.equal(guest.readyState,3);
+  assert.equal(office.snapshot().directDesk,null);
+  host.audio();host.done();ack();
+  host.ask('شو قالت لين؟');
+  assert.match(host.request().instructions,/تلاتة بعدن/);
+  assert.match(host.request().instructions,/خمسة وعشرين/);
+  assert.equal(reviews.length,1);
+  assert.equal(sockets.length,3);
+  host.audio();host.done();ack();
+  host.ask('شو ناطرني هالأسبوع؟');
+  assert.equal(office.snapshot().review,'checking');
+});
+
+test('Switch between all desks, interrupt and recover from a voice failure',t=>{
+  const {host,sockets,office,ack,backend}=fixture(t,true);
+  let listening=host;
+  for(const [request,id] of [['let me talk to Lean',3],['وصلني بسارة',7],['حولني ع قسم الضرائب',1],
+    ['بدي إحكي مع مكتب السفر',2],['transfer me to affiliate marketing',4],['حوّلني عالمحتوى',5],['حوّلني للشراكات',6]]){
+    listening.ask(request);
+    if(listening!==host)listening.transfer(['nadim','tax','travel','leen','affiliate','content','partners','sara'][id]);
+    assert.equal(office.snapshot().directDesk,id,request);
+    const guest=sockets.at(-1);guest.start();
+    assert.equal(guest.sent[0].session.audio.input.format.type,'audio/pcmu');
+    assert.equal(guest.sent[0].session.audio.input.turn_detection.create_response,false);
+    const hostEvents=host.sent.length;
+    backend.input('////');
+    assert.equal(guest.sent.at(-1).type,'input_audio_buffer.append');
+    assert.equal(host.sent.length,hostEvents);
+    listening=guest;
+    guest.audio();
+    assert.equal(office.snapshot().speaker,office.snapshot().lines.at(-1).speaker);
+    guest.done();ack();
+  }
+  const guest=sockets.at(-1);
+  guest.ask('شو رأيك؟');guest.audio();
+  guest.ask('ما سمعتك عيدلي');
+  assert.ok(guest.sent.some(e=>e.type==='conversation.item.truncate'));
+  assert.equal(office.snapshot().directDesk,6);
+  guest.terminate();
+  assert.equal(office.snapshot().directDesk,null);
+  assert.match(host.request().instructions,/رجعت معك/);
+});
+
+test('Do not switch on a negative request. Ask Leen for a sample once and return to Nadim.',t=>{
+  const {host,office,sockets,ack,reviews}=fixture(t,true);
+  host.ask('ما تحوّلني ع لين');
+  assert.equal(sockets.length,2);
+  assert.equal(host.request().tool_choice,'none');
+  host.audio();host.done();ack();
+  host.ask('اسأل لين كم طالب مسجل');
+  assert.equal(office.snapshot().briefing.enrollment,true);
+  host.audio();host.done();ack();
+  const guest=sockets[2];guest.start();
+  assert.match(guest.request().instructions,/25.*3.*22/);
+  guest.audio();guest.done();ack();
+  assert.equal(office.snapshot().directDesk,null);
+  assert.equal(guest.readyState,3);
+  assert.equal(reviews.length,0);
+  assert.match(host.request().instructions,/reminder/);
+});
+
+test('The live voice, not a bad, late or absent caption, reaches the direct desk',t=>{
+  const {backend,host,office,sockets,ack,log}=fixture(t,true);
+  host.ask('يا نديم وصلني بلين');
+  const leen=sockets[2];
+  const pending=Buffer.alloc(960,149).toString('base64');
+  backend.input(pending);
+  assert.equal(leen.sent.length,0);
+  leen.start();
+  assert.equal(leen.sent[1].audio,pending);
+  leen.audio('أهلين معك لين');leen.done();ack();
+  const priorHost=host.sent.length;
+  const previous=leen.request();
+  const input=Buffer.alloc(4800,193).toString('base64');
+  backend.input(input);
+  const item_id=leen.ask(null,120,720);
+  const answer=leen.request();
+  assert.notEqual(answer,previous);
+  assertOnlyTransfer(answer);
+  assert.equal(leen.sent.at(-2).audio,input);
+  assert.equal(leen.sent.at(-2).type,'input_audio_buffer.append');
+  assert.match(answer.instructions,/كيفك يا لين/);
+  const wrong='وين بلاقي المحطّة؟';
+  leen.event('conversation.item.input_audio_transcription.completed',{item_id,transcript:wrong});
+  assert.equal(office.snapshot().lines.at(-1).text,wrong);
+  assert.equal(answer,leen.request());
+  assert.equal(host.sent.length,priorHost);
+  assert.ok(!JSON.stringify(leen.sent).includes(wrong));
+  assert.ok(!JSON.stringify(leen.sent).includes('input_text'));
+  leen.audio('تمام، إنت كيفك؟');leen.done();ack();
+  const before=leen.request();
+  const next=leen.ask(null);
+  leen.event('conversation.item.input_audio_transcription.failed',{item_id:next});
+  assert.notEqual(before,leen.request());
+  assert.equal(office.snapshot().directDesk,3);
+  assert.ok(!log.join('').includes(input));
+});
+
+test('Audio-selected transfer by role forwards just the latest request and handles a natural return',t=>{
+  const {host,backend,sockets,office,ack,reviews}=fixture(t,true);
+  backend.input(Buffer.alloc(1600,130).toString('base64'));
+  host.ask('كيفك نديم؟',0,200);
+  host.audio();host.done();ack();
+  const second=Buffer.alloc(6400,141).toString('base64');
+  backend.input(second);
+  host.ask('ممكن إقعد شوي مع المسؤولة عن الدورات؟',200,1000);
+  assert.ok(host.request().tools.some(x=>x.name==='transfer_to_desk'));
+  host.transfer('leen');
+  const leen=sockets[2];leen.start();
+  assert.deepEqual(leen.sent.at(-2).item.content,[{type:'input_audio',audio:second}]);
+  assert.equal(leen.request().tool_choice,'none');
+  assert.equal(office.snapshot().directDesk,3);
+  assert.equal(office.snapshot().briefing,null);
+  assert.equal(reviews.length,1);
+  leen.audio();leen.done();ack();
+  const returned=Buffer.alloc(3200,190).toString('base64');
+  backend.input(returned);
+  leen.ask('خلص بدي كمّل مع المدير',0,400);leen.transfer('nadim');
+  assert.equal(office.snapshot().directDesk,null);
+  assert.equal(leen.readyState,3);
+  assert.deepEqual(host.sent.at(-2).item.content,[{type:'input_audio',audio:returned}]);
+  backend.input('////');assert.equal(host.sent.at(-1).audio,'////');
+});
+
+test('Stale socket events cannot interrupt or route, even when a caption looks like a transfer',t=>{
+  const {host,backend,sockets,office,ack}=fixture(t,true);
+  host.ask('بدي لين');
+  const leen=sockets[2];leen.start();leen.audio();leen.done();ack();
+  host.ask('حوّلني عمكتب السفر');
+  assert.equal(office.snapshot().phase,'listening');
+  leen.ask('رجعيني لنديم');
+  assert.equal(office.snapshot().directDesk,3);
+  leen.transfer('travel');
+  const travel=sockets[3];travel.start();
+  leen.ask('رجعيني لنديم');
+  assert.equal(office.snapshot().directDesk,2);
+  travel.audio();travel.done();ack();
+  travel.ask('حكيني مع المدير');
+  travel.transfer('not-a-local-desk');
+  assert.equal(office.snapshot().directDesk,2);
+  assert.equal(travel.request().tool_choice,'none');
+  assert.equal(sockets.length,4);
+  travel.audio();travel.done();ack();
+  travel.terminate();
+  assert.equal(office.snapshot().directDesk,null);
+  backend.input('////');
+  assert.equal(host.sent.at(-1).type,'input_audio_buffer.append');
+});
+
+test('An interruption revokes a queued transfer and the active guest keeps listening',t=>{
+  const {host,sockets,office,peer,backend,ack}=fixture(t,true);
+  host.ask('ممكن إحكي مع لين؟');
+  const leen=sockets[2];leen.start();leen.audio();leen.done();ack();
+  leen.ask('ممكن نرجع لنديم؟');leen.audio();
+  leen.done(null,[{type:'function_call',name:'transfer_to_desk',call_id:'delayed',arguments:'{"desk":"nadim"}'}]);
+  const late=peer.sent.at(-1).mark.name;
+  leen.ask('لا بعد عندي سؤال');
+  backend.mark(late);
+  assert.equal(office.snapshot().directDesk,3);
+  assert.equal(peer.sent.at(-1).event,'clear');
+  assert.ok(leen.sent.some(e=>e.item?.call_id==='delayed'&&e.item.output.includes('interrupted')));
+  assert.ok(!host.sent.some(e=>e.item?.call_id==='delayed'));
+  leen.audio();leen.done();ack();
+  backend.close();
+  assert.equal(leen.readyState,3);assert.equal(host.readyState,3);
+});
+
+test('The PCMU handoff window handles wraparound and never replays old speech',()=>{
+  const mic=createOfficeMic();
+  mic.append(Buffer.alloc(239200,7).toString('base64'));
+  const phrase=Buffer.alloc(1600,12).toString('base64');
+  mic.append(phrase);
+  assert.equal(mic.capture(29900,30100),phrase);
+  assert.equal(mic.capture(29900,30100),undefined);
+  assert.equal(mic.capture(0,200),undefined);
+  mic.append(phrase);mic.clear();
+  assert.equal(mic.capture(30100,30300),undefined);
+  assert.equal(mic.capture(undefined,30300),undefined);
+});
+
+test('A direct desk can hear a correction while a clipped answer is playing',t=>{
+  const {host,office,sockets,peer,backend,ack}=fixture(t,true);
+  host.ask('بدي لين');
+  const leen=sockets[2];leen.start();
+  leen.audio('أهلين');leen.done('max_output_tokens');
+  const late=peer.sent.at(-1).mark.name;
+  const first=leen.request();
+  backend.input('////');
+  leen.ask(null);
+  backend.mark(late);
+  assert.notEqual(leen.request(),first);
+  assert.equal(leen.readyState,1);
+  assert.equal(office.snapshot().directDesk,3);
+  assert.equal(peer.sent.at(-1).event,'clear');
+  leen.audio('أهلين، تمام وإنت؟');leen.done();ack();
+  assert.equal(office.snapshot().phase,'listening');
+});
+
+test('A natural yes after a suggested transfer still works after a schedule review',async t=>{
+  const {host,leen,ack,sockets,office,reviews}=fixture(t);
+  leen.audio('guest sample');leen.done();ack();
+  host.audio();host.done();ack();
+  host.ask('وين لين؟');
+  assertOnlyTransfer(host.request());
+  host.audio('بدك وصلك فيها؟');host.done();ack();
+  host.ask('إيه');
+  await delay(500);
+  assertOnlyTransfer(host.request());
+  assert.match(host.request().instructions,/accepted a transfer/);
+  host.transfer('leen');
+  assert.equal(office.snapshot().directDesk,3);
+  assert.equal(sockets.length,4);
+  assert.deepEqual(reviews,[undefined,'upcoming']);
 });

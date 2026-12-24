@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>مكتب أبو شقرا</title>
+<script src="office-demo.js"></script>
 <script src="live-scene.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -18,6 +19,8 @@ button{font:600 .98em "Segoe UI",Tahoma,sans-serif;background:#0b1c31;border:1px
 button:enabled:hover{border-color:#a1effd}button:disabled{opacity:.52;cursor:default}
 button[aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:#10273d;opacity:1}
 #trigger{background:var(--tone);color:#061529;border-color:transparent}
+#directDemo,#directDemo[hidden]+#academyDemo{background:var(--tone);color:#061529;border-color:transparent}
+#academyDemo:not([hidden])+#trigger{background:#0b1c31;border-color:#2c4b6c;color:#ebf7ff}
 #end{color:#ffb6ba;background:#331523;border-color:#703e50}
 #connection{color:var(--tone);font-size:.98em}
 main[data-connection] #hint{max-width:62ch}
@@ -51,7 +54,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
     </div>
   </header>
   <div class="call-viewer"><div class="call-frame">
-    <canvas width="1600" height="900" aria-label="مكتب نديم بالنصّ وسبعة مكاتب قدّامه، وشاشة اتّصال أبو شقرا عاليسار"></canvas>
+    <canvas width="1600" height="900" aria-label="مكتب أبو شقرا، تمن غرف حوالين ممرّ واحد. اختار غرفة لتفوت عليها."></canvas>
   </div></div>
   <footer>
     <div><strong class="monitor" role="status" id="status"></strong><p id="hint"></p></div>
@@ -61,6 +64,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
       <button id="download" disabled>نزّل النصّ</button>
     </div>
     <div class="group manual" hidden>
+      <button id="directDemo" hidden>شغّل الإعلان، ٢٥ ثانية</button>
       <button id="academyDemo" hidden>شو عنا عالروزنامة؟</button>
       <button id="trigger">جرّب الرنّة</button>
       <button id="pause" hidden>وقّف الحكي</button>
@@ -80,8 +84,10 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:16px
 <script src="cast.js"></script>
 <script src="departments.js"></script>
 <script src="phone-view.js"></script>
+<script src="rooms.js"></script>
 <script src="stage.js"></script>
 <script src="office-call.js"></script>
+<script src="office-trailer.js"></script>
 <script src="rehearsal.js"></script>
 </body>
 </html>

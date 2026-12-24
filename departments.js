@@ -98,7 +98,16 @@ function makeDepartment(id, accent) {
     oval(ink,a*.077,0,.187,.017,.024,.012,face);
     if(id===1||id===3) hoop(ink,a*.074,0,.193,.057,.009,face);
   }
-  oval(0x9d4541,0,-.09,.184,.036,.01,.01,face);
+  const mouth=oval(0x9d4541,0,-.09,.184,.036,.01,.01,face);
+  const mic=group(0,0,0,face);
+  for(const a of [-1,1])oval(ink,a*.22,0,0,.039,.079,.075,mic);
+  bar(ink,.009,[.23,0,.042],[.132,-.103,.216],mic);
+  oval(ink,.117,-.101,.216,.034,.02,.018,mic);
+  room.userData.talk=(t,k)=>{
+    face.rotation.x=.122+k*(-.093+.044*Math.sin(t*5));
+    face.rotation.y=.196+k*(-.21+.055*Math.sin(t*2.7));
+    mouth.scale.y=.01+k*.016*Math.pow(Math.sin(t*14.5),2);
+  };
   // A different physical prop occupies each department's right-hand bay.
   const bay=group(.958,0,-.421);bay.rotation.y=-.192;
   box(slate,0,.348,0,.867,.696,.59,bay);

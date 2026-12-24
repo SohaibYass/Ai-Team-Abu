@@ -1,4 +1,6 @@
 import {readFileSync} from 'node:fs';
+import demo from './office-demo.js';
+const speakerFor=value=>demo.desks.find(d=>d.speaker===value)?.speaker||'nadim';
 
 // Role instructions are versioned. No call content is written to these files.
 const nadimInstructions=readFileSync(new URL('./agents/nadim/VOICE.md',import.meta.url),'utf8').trim();
@@ -8,13 +10,13 @@ function officeInstructions(duet){
   return [
   nadimInstructions,
   duet
-    ? 'Only for a new schedule request or explicit invitation to Leen, silently invoke consult_academy when available. The application handles the spoken review and Leen’s separate live voice. Never simulate a handoff. For follow-up questions use the supplied call memory.'
+    ? 'Use consult_academy only to check a new course schedule or ask Leen on the caller’s behalf. To talk directly to a colleague, including Leen, use transfer_to_desk instead. For follow-up questions use the supplied call memory.'
     : 'For a schedule request, first say «خلّيني راجعلك جدول المواعيد» and call consult_academy. On this single voice line summarize the public course schedule yourself. If current is false, disclose that the dates are unconfirmed.',
   ].join(' ');
 }
 const courseTool={
   type:'function',name:'consult_academy',
-  description:'Start a new schedule review for upcoming academy classes or an explicit request for Leen. Never for repeats, follow-ups, past calls, greetings or general status questions.',
+  description:'Start a new schedule review for upcoming academy classes or ask Leen on the caller’s behalf. Never for direct transfers, repeats, follow-ups, past calls, greetings or general status questions.',
   parameters:{type:'object',properties:{period:{type:'string',enum:['week','upcoming'],description:'Use week for this week. Otherwise use upcoming.'}},additionalProperties:false}
 };
 export function nadimProfile(model,duet=false) {
@@ -24,7 +26,7 @@ export function nadimProfile(model,duet=false) {
       type:'realtime', model, instructions:officeInstructions(duet), max_output_tokens:512,
       audio:{input:{turn_detection:null,transcription:{
         model:'gpt-4o-mini-transcribe',
-        prompt:'حوار باللهجة اللبنانية بين أبو شقرا ونديم. اكتب الكلام المسموع متل ما انقال، بالعربي وبالأحرف العربية. Keep English words and proper names in their original language. Do not translate.'
+        prompt:'حوار لبناني بين أبو شقرا ونديم وفريقه، منّن لين بالأكاديميّة وسارة بالاستقبال. اكتب بس الكلام المسموع متل ما انقال، بالعربي وبالأحرف العربية. Keep English words and proper names in their original language. Do not translate.'
       }},output:{voice:'cedar'}},
       tools:[courseTool],tool_choice:'auto'
     },
@@ -60,7 +62,7 @@ export function createOffice({caller,callers=[caller],model,academy}) {
     const epoch=state.epoch+1,rows=new Map();
     let updateTimer,lastReply;
     academy?.refresh();
-    publish({epoch,phase:'incoming',callerSpeaking:false,lines:[],briefing:null,speaker:null,review:null,connectedAt:null,canHangup:duet});
+    publish({epoch,phase:'incoming',callerSpeaking:false,lines:[],briefing:null,speaker:null,review:null,directDesk:null,connectedAt:null,canHangup:duet});
     const current=()=>state.epoch===epoch && state.phase!=='idle';
     function rowFor(speaker,id){
       if(typeof id!=='string'||!id)return;
@@ -84,7 +86,7 @@ export function createOffice({caller,callers=[caller],model,academy}) {
     function caption({type,item_id,delta,transcript,speaker}){
       const input=type.startsWith('conversation.item.input_audio_transcription.');
       if(!input&&!type.startsWith('response.output_audio_transcript.'))return;
-      const row=rowFor(input?'abu':speaker==='leen'?'leen':'nadim',item_id);
+      const row=rowFor(input?'abu':speakerFor(speaker),item_id);
       if(!row||!row.partial||row.interrupted)return;
       if(type.endsWith('.delta')&&typeof delta==='string'){
         row.text=(row.text+delta).slice(0,4096);
@@ -115,11 +117,15 @@ export function createOffice({caller,callers=[caller],model,academy}) {
           case 'input_audio_buffer.committed':
             rowFor('abu',item_id);break;
           case 'response.output_item.added':
-            rowFor(event.speaker==='leen'?'leen':'nadim',item_id);break;
+            rowFor(speakerFor(event.speaker),item_id);break;
           case 'input_audio_buffer.speech_stopped':
             if(state.callerSpeaking)publish({phase:'thinking',callerSpeaking:false});break;
           case 'output_audio_buffer.started':
-            if(!state.callerSpeaking)publish({phase:'speaking',speaker:event.speaker==='leen'?'leen':'nadim'});break;
+            if(!state.callerSpeaking)publish({phase:'speaking',speaker:speakerFor(event.speaker)});break;
+          case 'office.direct':
+            publish({directDesk:demo.desks[event.desk]?.id||null,numbers:false,review:null,briefing:null,speaker:null});break;
+          case 'office.numbers':
+            if(state.directDesk===3)publish({numbers:true});break;
           case 'office.schedule.checking':
             publish({review:'checking',briefing:null});break;
           case 'office.schedule.decision':
@@ -146,7 +152,7 @@ export function createOffice({caller,callers=[caller],model,academy}) {
       end(){
         if(!current())return;
         clearTimeout(updateTimer);
-        publish({phase:'idle',callerSpeaking:false,lines:lines(),briefing:null,speaker:null,review:null,connectedAt:null,canHangup:false});
+        publish({phase:'idle',callerSpeaking:false,lines:lines(),briefing:null,speaker:null,review:null,directDesk:null,connectedAt:null,canHangup:false});
         rows.clear();lastReply=undefined;
         expires=setTimeout(clearTranscript,10*60_000);
         expires.unref();

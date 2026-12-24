@@ -15,7 +15,7 @@ def bundle(*scripts):
         source=source.replace(f"'{asset}'", f"'data:image/png;base64,{data}'")
     return "<script>"+source+"</script>"
 
-scene=("three-0.160.0.min.js","cast.js","departments.js","phone-view.js","stage.js")
+scene=("three-0.160.0.min.js","office-demo.js","cast.js","departments.js","phone-view.js","rooms.js","stage.js")
 code=bundle(*scene,"story.js")
 fragment=read("office.fragment.html").replace("<!-- office-bundle -->",code)
 if len(sys.argv)>1:
@@ -42,7 +42,7 @@ output{color:#bbd1e8;font-size:.86rem;font-variant-numeric:tabular-nums}
 portable=read('Office-Rehearsal.html').replace('<body>','<body data-portable>')
 portable=re.sub(r'^[ \t]*<nav .*?</nav>\n', '', portable, flags=re.DOTALL|re.MULTILINE)
 portable=re.sub(r'<script src="[^"]+"></script>', '', portable)
-portable=portable.replace('</body>',bundle(*scene,'office-call.js','rehearsal.js')+'</body>')
+portable=portable.replace('</body>',bundle(*scene,'office-call.js','office-trailer.js','rehearsal.js')+'</body>')
 (root/'Abu-Shakra-Call.html').write_text(portable,encoding='utf-8')
 with zipfile.ZipFile(root/'Abu-Shakra-Pitch.zip','w',zipfile.ZIP_DEFLATED) as pitch:
     for page in ('Abu-Shakra-Call.html','AiKnowmads-Office.html'):

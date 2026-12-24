@@ -72,30 +72,17 @@ function makeStudio(T, canvas) {
   }
   const navy=0x10213a,ivory=0xe6edf2,gold=0xffb145,teal=0x3ceae8;
   const colors=[teal,0xff5569,0xb085ff,0x47caff,0x2ae0c0,0x5688ff,0xa7df63,gold];
-  const islands=[],lamps=[];
-  function platform(i,x,y,z,s,w,d,rot) {
-    const p=group(scene,x,y,z);p.scale.setScalar(s);p.rotation.y=rot;
-    const accent=colors[i],warm=i===7;
-    slab(p,0x071326,0,-.34,0,w-.11,.14,d-.11,.37);
-    slab(p,mat(accent,true),0,-.237,0,w-.02,.105,d-.02,.35);
-    slab(p,0x192f4a,0,-.135,0,w,.125,d,.35);
-    slab(p,mat(accent,true),0,-.065,0,w-.015,.028,d-.015,.34);
-    slab(p,warm?0xab7450:i===0?0x48717b:0x536982,0,-.036,0,w-.09,.055,d-.09,.32);
-    slab(p,warm?0xd8b18b:i===0?0x8daab2:0xbac7d3,0,-.012,0,w-.2,.018,d-.2,.3);
-    const glow=halo(p,0,-.32,.16,w*1.6,d*1.4,accent,.38);
-    lamps.push(glow);
-    islands[i]=p;return p;
-  }
-  const office=platform(0,0,.33,-3,1.95,4.35,2.96,-.065);
-  for(let i=1;i<=7;i++){
-    const x=(i-4)*3.79, z=5.12-.07*(i-4)**2;
-    const p=platform(i,x,0,z,1,3.35,2.57,(4-i)*.076);
-    shade(p,0,.004,.03,3.3,2.44,.68);
-    if(i<7){const d=makeDepartment(i,colors[i]);p.add(d);}
-  }
-  const sara=makeActor(true,gold),nadim=makeActor(false,teal);
+  const floor=makeOfficeFloor({T,scene,group,add,box,ball,cyl,mat,slab,shade,canvasMap,leafPot,colors});
+  const islands=floor.rooms,office=islands[0];
+  const sara=makeActor(true,gold),nadim=makeActor(false,teal),leen=makeActor(true,colors[3],true);
   office.add(nadim.root);
-  islands[7].add(sara.root);
+  islands[7].add(sara.root);islands[3].add(leen.root);
+  const departments=[];
+  for(const id of [1,2,4,5,6]){
+    const team=makeDepartment(id,colors[id]);
+    departments[id]=team;
+    team.scale.setScalar(1.11);team.position.y=.031;islands[id].add(team);
+  }
   function leafPot(p,x,z,s) {
     const b=group(p,x,0,z);b.scale.setScalar(s);
     shade(b,0,.008,0,.69,.65);
@@ -105,6 +92,7 @@ function makeStudio(T, canvas) {
       const leaf=ball(b,[0x2f8063,0x4ab786,0x679c4b,0x98c868][i%4],Math.sin(a)*r,y,Math.cos(a)*r,.056,.17+.11*(i%3)*.65,.042);
       leaf.quaternion.setFromUnitVectors(new V(0,1,0),new V(Math.sin(a)*r,.19,Math.cos(a)*r).normalize());
     }
+    return b;
   }
   function shelves(p,x,z,s,acc){
     const b=group(p,x,0,z);b.scale.setScalar(s);
@@ -179,48 +167,17 @@ function makeStudio(T, canvas) {
     cyl(p,0x4a2d23,fem?.34:-.837,.953,.854,.052,.004);
   }
   workstation(office,false);workstation(islands[7],true);
-  const mini=[];
-  for(const sign of [-1,1]){
-    const p=group(scene,sign*9.84,.05,-3.18);p.rotation.y=-sign*.31;
-    const c=sign<0?0x51afff:gold;
-    cyl(p,0x0d2541,0,-.08,0,1.34,.21,1.40);ring(p,c,0,.028,0,1.35,.028);ring(p,c,0,.021,0,1.19,.018);
-    halo(p,0,.05,0,5.7,3.65,c,.24);
-    const item=group(p,0,.12,0);mini.push(item);
-    if(sign>0) {
-      const phone=group(item,0,1.27,0);phone.rotation.z=-.12;phone.rotation.x=-.19;
-      const body=slab(phone,0x6495aa,0,0,0,1.28,.157,2.33,.16);body.rotation.x=Math.PI/2;
-      const front=slab(phone,0x071325,0,0,.08,1.209,.027,2.258,.14);front.rotation.x=Math.PI/2;
-      box(phone,0x346481,0,.947,.105,.29,.035,.01);
-      const plate=cyl(phone,mat(c,true),0,.12,.113,.367,.03);plate.rotation.x=Math.PI/2;
-      const pipe=new T.CatmullRomCurve3([new V(-.169,.30,.152),new V(-.186,.211,.152),new V(-.05,.03,.152),new V(.125,-.052,.152),new V(.185,-.04,.152)]);
-      add(phone,new T.TubeGeometry(pipe,16,.049,8),navy);
-      for(let i=0;i<2;i++)ball(phone,navy,i?.153:-.152,i?-.02:.269,.17,.086,.073,.044);
-      for(let i=0;i<5;i++)box(phone,mat(c,true),(i-2)*.12,-.726,.124,.056,.09+(.5+.5*Math.sin(i*4.12))*.29,.014);
-    }
-  }
   const caller=makePhoneView();
-  // A second camera frames the virtual course coordinator during the internal call.
-  let academyDesk;
+  workstation(islands[3],true);
+  const lens=new T.OrthographicCamera(-1.18,1.18,.664,-.664,.1,15);
   function drawAcademy(c,t,age,talking){
-    if(!academyDesk){
-      const room=new T.Scene(),lens=new T.OrthographicCamera(-1.18,1.18,.664,-.664,.1,15);
-      const leen=makeActor(true,colors[3],true);
-      lens.position.set(-.65,1.65,5);lens.lookAt(0,1.135,.19);
-      room.add(leen.root,new T.HemisphereLight(0xfffaff,0x899fc8,1.9));
-      const key=new T.DirectionalLight(0xfff1de,2.2);key.position.set(3,5,4);room.add(key);
-      const edge=new T.DirectionalLight(0x71dfff,2.7);edge.position.set(-3,2,-3);room.add(edge);
-      box(room,0x112645,0,1,-1.2,4,3,.1);
-      for(let j=0;j<6;j++)box(room,0x23456c,-1.2+j*.12,1,-1.1,.048,2,.07);
-      shelves(room,.97,-.72,.92,colors[3]);leafPot(room,-.97,-.45,1.28);
-      slab(room,0xdbe4f3,0,.717,.65,2.65,.085,.74,.075);
-      slab(room,mat(colors[3],true),0,.668,.65,2.6,.02,.72,.05);
-      display(room,.83,1.05,.77,-.32,colors[3],.65,.39);
-      academyDesk={room,lens,leen};
-    }
-    const {room,lens,leen}=academyDesk;
+    // Show Leen at her actual desk in room 03.
+    const {x,z}=islands[3].position;
+    lens.position.set(x-.65,1.65,z+5);lens.lookAt(x,1.135,z+.19);
     const lift=T.MathUtils.smoothstep(age,.3,1.2)*(1-T.MathUtils.smoothstep(age,10.4,11.5));
     leen.update(t,lift,talking?1:0,age<.55);
-    renderer.render(room,lens);
+    floor.prepare(t,{focus:3,on:[3]},2.36);
+    renderer.render(scene,lens);
     c.drawImage(renderer.domElement,0,0,480,270);
   }
   function view(x,y,z,span,yaw,pitch,aspect) {
@@ -232,14 +189,9 @@ function makeStudio(T, canvas) {
   }
   function draw(t,state,v,aspect) {
     view(...v,aspect);
-    const [x,y,z,w]=v;
-    for(let i=0;i<8;i++){
-      const p=islands[i];
-      const keep=i===state.focus,k=keep?1:T.MathUtils.smoothstep(w,8.7,18.3);
-      p.visible=k>.005;p.scale.setScalar((i===0?1.95:1)*k);
-      lamps[i].material.opacity=.25+(state.on.includes(i)?.34+.1*Math.sin(t*5):0);
-    }
-    for(let i=0;i<2;i++){const k=T.MathUtils.smoothstep(w,11,20);mini[i].parent.visible=k>.005;mini[i].parent.scale.setScalar(k);mini[i].position.y=.12+.08*Math.sin(2*t+i);mini[i].rotation.y=.105*Math.sin(t+i);}
+    floor.prepare(t,state,v[3],v);
+    if(islands[3].visible)leen.update(t,state.focus===3?state.lift:0,state.leen||0,false);
+    departments.forEach((team,id)=>team.userData.talk(t,state.focus===id?state.deskTalk||0:0));
     sara.update(t,state.focus===7?state.lift:0,state.sara,state.focus===7&&state.ring);
     nadim.update(t,state.focus===0?state.lift:0,state.nadim,state.focus===0&&state.ring);
     renderer.render(scene,camera);
@@ -248,13 +200,8 @@ function makeStudio(T, canvas) {
   function composite(c,t,state){
     const shift=(255-202*(state.consult||0))*(state.split||0);
     c.drawImage(renderer.domElement,shift,0,1600,900);
-    const base=mini[0].parent;
-    if(base.visible){
-      const v=at(base,0,.18,0).project(camera);
-      caller.overview(c,(v.x+1)*800+shift,(1-v.y)*450,base.scale.x*27.7/(camera.right-camera.left));
-    }
     caller.paint(c,t,state);
     return shift;
   }
-  return {renderer,draw,camera,islands,colors,at,composite,paintBrand,drawAcademy,caller};
+  return {renderer,draw,camera,islands,colors,at,composite,paintBrand,drawAcademy,caller,floor};
 }
